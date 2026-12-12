@@ -117,7 +117,7 @@ export function scheduledLessonState(lesson: ScheduledLesson) {
   if (lesson.cancelled) return "cancelled";
   const job = lesson.replacement?.job;
   if (!job) return lesson.needs_substitute ? "replacement_needed" : "scheduled";
-  if (lessonTimeChanged(lesson)) return "replacement_needed";
+  if (lessonTimeChanged(lesson)) return "time_changed";
   return deriveLessonState(
     job.status,
     job.confirmations ?? undefined,

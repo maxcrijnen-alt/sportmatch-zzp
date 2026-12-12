@@ -155,7 +155,7 @@ test("verplaatste les verplaatst de bevestigde boeking niet in de agenda of ICS"
   };
   const changed = {
     ...event, jobId: "job", timeChanged: true, scheduleChanged: true,
-    state: "replacement_needed" as const, startTime: "10:00", endTime: "11:00",
+    state: "time_changed" as const, startTime: "10:00", endTime: "11:00",
   };
   const result = mergeLessonEvents([job], [changed]);
   expect(result).toHaveLength(2);

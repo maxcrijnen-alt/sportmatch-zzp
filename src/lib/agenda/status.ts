@@ -5,6 +5,7 @@ const calendarStatuses: Record<
   "CONFIRMED" | "TENTATIVE" | "CANCELLED"
 > = {
   scheduled: "CONFIRMED",
+  time_changed: "TENTATIVE",
   replacement_needed: "TENTATIVE",
   searching: "TENTATIVE",
   action_required: "TENTATIVE",

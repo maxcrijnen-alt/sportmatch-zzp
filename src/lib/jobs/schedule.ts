@@ -84,12 +84,21 @@ export function nextUrgentLesson(job: UrgencyJob, now: Date) {
 }
 
 /** Same cut-off as private.remaining_dates, including ongoing classes. */
+export function nextLessonDate(
+  job: RecurringSchedule & { end_time: string },
+  now: Date,
+  requested?: string,
+) {
+  return occurrenceDates(job).find((date) => {
+    if (requested && requested !== date) return false;
+    const end = amsterdamDateTimeToInstant(date, job.end_time);
+    return end !== null && end > now;
+  });
+}
+
 export function hasRemainingLesson(
   job: RecurringSchedule & { end_time: string },
   now: Date,
 ) {
-  return occurrenceDates(job).some((date) => {
-    const end = amsterdamDateTimeToInstant(date, job.end_time);
-    return end !== null && end > now;
-  });
+  return nextLessonDate(job, now) !== undefined;
 }

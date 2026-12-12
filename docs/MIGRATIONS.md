@@ -1,5 +1,23 @@
 # Veilige migration-baseline
 
+## Stand op 12 december 2026
+
+De externe migratiehistorie bevat de 15 versies van main tot en met
+`20261112110906`. Onderstaande eenmalige baseline is historisch. Voer die
+procedure niet opnieuw uit op een project met een gevulde historie.
+
+De pilotbranch voegt `20261212201900_pilot_workflow.sql` achteraan toe. Deze
+versie is alleen geïsoleerd uitgevoerd. Controleer vóór uitrol de historie,
+afwijkende historische vestigingskoppelingen (`jobs_location_organization_fk`),
+bestaande boekingsoverlap, herstelbare back-ups en de uitvoerrechten in staging.
+Test met gewone accounts. De app gebruikt nieuwe RPC’s voor suggesties en eigen
+notities. Oude clients die de notitiekolom direct lezen of schrijven kunnen
+een rechtenfout krijgen. Plan daarom app en database samen met een getest
+herstelpad dat de privékolom afgeschermd houdt. Geen automatische terugzetting
+van rechten. Vraag afzonderlijk akkoord voor de externe migratie en de release.
+
+## Historische uitgangssituatie
+
 Het bestaande Supabase-project `fdlhhkwemjbctsmgwgvt` bevat het schema uit
 `0001` tot en met `0004`, maar had bij de audit geen rijen in de migration
 history. De oude bestanden opnieuw uitvoeren is niet veilig: ze bevatten

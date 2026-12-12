@@ -30,7 +30,7 @@ revoke all on function private.remaining_dates(uuid,time) from public, anon, aut
 
 create or replace function public.instructor_has_schedule_conflict(
   target_user uuid, target_job uuid, target_start time, target_end time
-) returns boolean language sql stable security definer set search_path = '' as $$
+) returns boolean language sql stable security definer set search_path = '' set jit = off as $$
   with bookings as (
     select j.id
     from public.job_confirmations c join public.jobs j on j.id = c.job_id
@@ -131,6 +131,39 @@ revoke all on function private.guard_job_edits() from public, anon, authenticate
 create trigger protect_job_edits before insert or update on public.jobs
   for each row execute function private.guard_job_edits();
 
+-- Conditions also live in child tables. Serialise direct edits with the
+-- invitation and response RPCs, including edits to the recurrence itself.
+create function private.guard_job_conditions() returns trigger
+language plpgsql security invoker set search_path = '' as $$
+declare
+  target uuid := case when tg_op='DELETE' then old.job_id else new.job_id end;
+  job_status public.job_status;
+begin
+  if current_user = 'authenticated' then
+    if not private.is_admin() then
+      select status into job_status from public.jobs where id=target for update;
+      if job_status is distinct from 'open'
+        or (tg_op='UPDATE' and old.job_id <> new.job_id)
+        or exists (select from public.job_applications where job_id=target)
+        or exists (select from public.job_invitations where job_id=target)
+        or exists (select from public.lesson_replacement_jobs where job_id=target) then
+        raise exception using errcode='42501', message='De opdrachtvoorwaarden liggen al vast.';
+      end if;
+    end if;
+  end if;
+  if tg_op='DELETE' then return old; end if;
+  return new;
+end;
+$$;
+revoke all on function private.guard_job_conditions() from public, anon, authenticated;
+create trigger protect_job_series before insert or update or delete on public.job_recurrence_rules
+  for each row execute function private.guard_job_conditions();
+create trigger protect_job_segments before insert or update or delete on public.job_segments
+  for each row execute function private.guard_job_conditions();
+create trigger protect_job_requirements before insert or update or delete on public.job_requirements
+  for each row execute function private.guard_job_conditions();
+
+
 -- Invitation RPCs share the same lock order (job, then invitation). Bulk
 -- invitations still count duplicates and ineligible candidates as skipped.
 CREATE OR REPLACE FUNCTION public.invite_instructor(p_job uuid, p_instructor uuid, p_message text DEFAULT ''::text)
@@ -154,6 +187,11 @@ begin
   end if;
   if private.has_pending_review(auth.uid()) then
     raise exception 'Je hebt nog een beoordeling openstaan. Rond die eerst af.';
+  end if;
+  if not private.profile_in_demo_scope(p_instructor) or not exists (
+    select from public.instructor_profiles where user_id=p_instructor
+  ) then
+    raise exception using errcode='SM001', message='Deze instructeur kan niet meer worden uitgenodigd voor deze opdracht.';
   end if;
   if not private.has_valid_vog(p_instructor) then
     raise exception 'Deze instructeur heeft nog geen goedgekeurde, geldige VOG en kan niet worden uitgenodigd.';
@@ -331,10 +369,12 @@ begin
 end;
 $function$;
 
+-- Small, correlated queries were spending seconds compiling per RPC. Limit
+-- the JIT setting to these two functions, leaving the database default intact.
 -- Rank before limiting. Only disclose job-specific indicators, never private
 -- notes, exact availability, other bookings or instructor administration.
 create function private.job_suggestions(p_job uuid) returns jsonb
-language sql stable security definer set search_path = '' as $$
+language sql stable security definer set search_path = '' set jit = off as $$
   with job as materialized (
     select j.*, c.lat, c.lng from public.jobs j
     join public.organization_locations l on l.id=j.location_id and l.organization_id=j.organization_id
@@ -357,6 +397,7 @@ language sql stable security definer set search_path = '' as $$
     join public.profiles p on p.id=ip.user_id and p.role='instructor'
     left join public.cities c on c.id=p.city_id
     where exists (select from dates)
+      and public.demo_scope_matches(p.demo_session_id)
       and private.has_valid_vog(ip.user_id) and public.instructor_has_access(ip.user_id)
       and not exists (select from public.job_applications where job_id=p_job and instructor_id=ip.user_id)
       and not exists (select from public.job_invitations where job_id=p_job and instructor_id=ip.user_id)

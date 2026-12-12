@@ -90,6 +90,8 @@ test("gelijktijdige uitnodigingen, antwoorden en overlappende boekingen", async 
     const results = await Promise.all([series, single].map((p_job) => teacher.client.rpc("confirm_job", { p_job })));
     expect(results.filter((result) => !result.error)).toHaveLength(1);
     expect(results.filter((result) => result.error?.message.includes("overlapt"))).toHaveLength(1);
+    expect((await school.client.from("job_recurrence_rules")
+      .update({ interval_weeks: 3 }).eq("job_id", series)).error?.code).toBe("42501");
     const bookings = await teacher.client.from("job_confirmations").select("confirmed_at").in("job_id", [series, single]);
     expect(bookings.data?.filter((item) => item.confirmed_at)).toHaveLength(1);
     const statuses = await school.client.from("jobs").select("status").in("id", [single, series]);

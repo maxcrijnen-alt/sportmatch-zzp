@@ -33,6 +33,17 @@ insert into public.job_recurrence_rules(job_id,interval_weeks,ends_on,occurrence
 values(pg_temp.pilot_id('series'),2,current_date+24,8);
 insert into public.availability_rules(user_id,weekday,start_time,end_time)
 values(pg_temp.pilot_id('available'),extract(dow from current_date+10),'09:00','12:00');
+insert into public.demo_sessions(id) values(pg_temp.pilot_id('demo'));
+update public.profiles set demo_session_id=pg_temp.pilot_id('demo') where id=pg_temp.pilot_id('new');
+set local role authenticated;
+select set_config('request.jwt.claim.sub',pg_temp.pilot_id('school')::text,true);
+select pg_temp.check_pilot(jsonb_array_length(public.job_suggestions(pg_temp.pilot_id('series')))=1,'demo candidate excluded');
+do $$ begin
+  perform public.invite_instructor(pg_temp.pilot_id('series'),pg_temp.pilot_id('new'));
+  raise exception 'FAIL: cross-scope invitation succeeded';
+exception when sqlstate 'SM001' then null; end $$;
+reset role;
+update public.profiles set demo_session_id=null where id=pg_temp.pilot_id('new');
 select pg_temp.check_pilot(not has_function_privilege('anon','public.job_suggestions(uuid)','execute')
   and not has_function_privilege('authenticated','private.job_dates(uuid)','execute'),'no anonymous or internal RPC');
 select pg_temp.check_pilot((select count(*)=2 from private.job_dates(pg_temp.pilot_id('series'))),'inclusive recurrence end');

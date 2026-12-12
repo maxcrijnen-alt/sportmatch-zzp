@@ -54,7 +54,8 @@ export async function fetchOpenJobsWithMatches(): Promise<{
     return { jobs: [], matches: new Map() };
   }
 
-  const today = dateInAmsterdam(new Date());
+  const now = new Date();
+  const today = dateInAmsterdam(now);
   const [jobsResult, matchesResult] = await Promise.all([
     supabase
       .from("jobs")
@@ -75,7 +76,7 @@ export async function fetchOpenJobsWithMatches(): Promise<{
   return {
     jobs: (
       (jobsResult.data as unknown as JobWithRelations[] | null) ?? []
-    ).filter((job) => hasRemainingLesson(job, new Date())),
+    ).filter((job) => hasRemainingLesson(job, now)),
     matches,
   };
 }

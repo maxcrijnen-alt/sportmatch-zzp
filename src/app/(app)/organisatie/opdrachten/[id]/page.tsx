@@ -1,5 +1,5 @@
 import { suggestionReasons, type JobSuggestion } from "@/lib/jobs/suggestions";
-import { hasRemainingLesson } from "@/lib/jobs/schedule";
+import { nextLessonDate } from "@/lib/jobs/schedule";
 import { deriveJobWorkflow } from "@/lib/jobs/workflow";
 import { JobStatusIndicator } from "@/components/jobs/job-status-indicator";
 import { canNegotiateJob } from "@/lib/jobs/negotiation";
@@ -111,7 +111,8 @@ export default async function OrganisatieOpdrachtDetailPage({
     notFound();
   }
 
-  const accepting = job.status === "open" && hasRemainingLesson(job, new Date());
+  const nextDate = nextLessonDate(job, new Date());
+  const accepting = job.status === "open" && !!nextDate;
   const [
     applicationsResult,
     confirmationResult,
@@ -124,6 +125,7 @@ export default async function OrganisatieOpdrachtDetailPage({
     cancellationResult,
     segmentConfirmationsResult,
     connectionsResult,
+    invitationsResult,
   ] = await Promise.all([
     supabase
       .from("job_applications")
@@ -170,6 +172,11 @@ export default async function OrganisatieOpdrachtDetailPage({
           .select("id", { count: "exact", head: true })
           .eq("organization_id", orgContext.organization.id)
       : Promise.resolve({ data: [], count: 0 }),
+    accepting
+      ? supabase.from("job_invitations")
+          .select("id", { count: "exact", head: true })
+          .eq("job_id", job.id).eq("status", "pending")
+      : Promise.resolve({ count: 0 }),
   ]);
 
   const poolCount = connectionsResult.count ?? 0;
@@ -344,7 +351,7 @@ export default async function OrganisatieOpdrachtDetailPage({
       <JobFacts
         items={[
           { icon: MapPin, label: "Vestiging", value: job.location?.name ?? "—" },
-          { icon: CalendarDays, label: "Datum", value: formatDate(job.starts_on) },
+          { icon: CalendarDays, label: job.recurrence && nextDate ? "Volgende les" : "Datum", value: formatDate(nextDate ?? job.starts_on) },
           {
             icon: Clock,
             label: "Tijd",
@@ -861,6 +868,11 @@ export default async function OrganisatieOpdrachtDetailPage({
                 </div>
               </CardHeader>
               <CardContent className="pt-0">
+                <p role="status" className="mb-2 text-sm text-muted-foreground">
+                  {invitationsResult.count === null
+                    ? "Aantal openstaande uitnodigingen tijdelijk onbekend."
+                    : `Openstaande uitnodigingen · ${invitationsResult.count}`}
+                </p>
                 {suggestionsResult.error ? (
                   <p role="alert">Suggesties konden niet worden geladen. Vernieuw de pagina.</p>
                 ) : suggestions.length === 0 ? (

@@ -31,12 +31,14 @@ function formatDuration(minutes: number) {
 
 export function JobCard({
   job,
+  date = job.starts_on,
   match,
   href,
   actionHref,
   actionLabel,
 }: {
   job: JobWithRelations;
+  date?: string;
   match?: OpenJobMatch;
   href: string;
   actionHref?: string;
@@ -62,7 +64,7 @@ export function JobCard({
   return (
     <Card className="group relative transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-raised">
       <div className="flex gap-4 p-4">
-        <DateBadge className="hidden sm:flex" date={job.starts_on} />
+        <DateBadge className="hidden sm:flex" date={date} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant={isUrgent ? "destructive" : "secondary"}>
@@ -94,7 +96,7 @@ export function JobCard({
           <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
             <span className="inline-flex items-center gap-1.5 sm:hidden">
               <CalendarDays className="h-3.5 w-3.5" />
-              {formatDate(job.starts_on)}
+              {formatDate(date)}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5" />

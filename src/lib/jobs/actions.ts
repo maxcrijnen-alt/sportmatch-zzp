@@ -596,6 +596,7 @@ export async function applyToJobAction(
 
   revalidatePath(`/opdrachten/${jobId}`);
   revalidatePath("/mijn-reacties");
+  revalidatePath("/dashboard");
   return { error: null, success: "Je reactie is verstuurd!" };
 }
 
@@ -826,6 +827,9 @@ export async function selectCandidateAction(
   }
 
   revalidatePath(`/organisatie/opdrachten/${jobId}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/agenda");
+  revalidatePath("/mijn-reacties");
   return {
     error: null,
     success:
@@ -859,6 +863,9 @@ export async function confirmJobAction(
   }
 
   revalidatePath(`/opdrachten/${jobId}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/agenda");
+  revalidatePath("/mijn-reacties");
   return {
     error: null,
     success: "Opdracht bevestigd! Contactgegevens zijn nu zichtbaar.",

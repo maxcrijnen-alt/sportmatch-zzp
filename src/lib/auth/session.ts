@@ -1,6 +1,7 @@
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { verifiedProfile } from "./verified-profile";
 import type { Profile } from "@/types/database";
 
 // Alleen ontbrekende of afgewezen sessies leiden naar /login. Een storing bij
@@ -18,17 +19,5 @@ export const getSessionProfile = cache(async (): Promise<Profile | null> => {
   }
   if (!user) return null;
 
-  // De RPC levert uitsluitend de eigen rij. Herhaal alleen deze veilige
-  // leesactie bij transportproblemen of een tijdelijke fout van de dienst.
-  const readProfile = () => supabase.rpc("get_my_profile").maybeSingle();
-  let result = await readProfile();
-  if (result.status === 0 || result.status >= 500) {
-    result = await readProfile();
-  }
-  if (result.status === 401) return null;
-  const profile = result.data as Profile | null;
-  if (result.error || !profile || profile.id !== user.id) {
-    throw new Error("Het eigen profiel kon niet worden gecontroleerd.");
-  }
-  return profile;
+  return verifiedProfile(user.id, () => supabase.rpc("get_my_profile").maybeSingle());
 });

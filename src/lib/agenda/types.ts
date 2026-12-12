@@ -2,6 +2,7 @@ import type { JobStatus, UserRole } from "@/types/database";
 
 export type AgendaEventState =
   | "scheduled"
+  | "time_changed"
   | "replacement_needed"
   | "searching"
   | "action_required"

@@ -1,5 +1,5 @@
-import { hasRemainingLesson } from "@/lib/jobs/schedule";
 import "server-only";
+import { hasRemainingLesson } from "@/lib/jobs/schedule";
 import { listScheduledLessons, scheduledLessonState, lessonTimeChanged } from "./lessons";
 import { mergeLessonEvents } from "./merge-lessons";
 import { sportMatchAgendaProvider } from "./sportmatch-provider";
@@ -13,6 +13,7 @@ export const lessonAgendaProvider: AgendaProvider = {
       context.organizationId,
       context.locationId,
     );
+    const now = new Date();
     return lessons.map((lesson) => ({
       id: `lesson-${lesson.id}`,
       lessonId: lesson.id,
@@ -23,7 +24,7 @@ export const lessonAgendaProvider: AgendaProvider = {
       startTime: lesson.start_time,
       endTime: lesson.end_time,
       state: scheduledLessonState(lesson),
-      ended: !hasRemainingLesson(lesson, new Date()),
+      ended: !hasRemainingLesson(lesson, now),
       timeChanged: lessonTimeChanged(lesson),
       sportName: `${lesson.sport.name} · ${lesson.lesson_type}`,
       payLabel: "",

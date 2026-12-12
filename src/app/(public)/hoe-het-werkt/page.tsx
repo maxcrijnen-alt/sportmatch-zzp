@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 const instructorSteps = [
   "Registreer je gratis en vul je profiel in: specialisaties, uurtarief, reisafstand en beschikbaarheid.",
   "Upload je diploma's, EHBO/BHV, VOG en verzekering. Na handmatige controle krijg je zichtbare badges.",
-  "Bekijk opdrachten die bij je passen, gesorteerd op afstand, specialisatie en jouw beoordeling.",
+  "Vergelijk open opdrachten op sport, reisafstand en vergoeding. Spoedopdrachten staan bovenaan.",
   "Reageer met “Ik ben beschikbaar” of doe een tegenvoorstel op de vergoeding.",
   "Chat met de organisatie en ga digitaal akkoord met de opdrachtvoorwaarden.",
   "Na afloop beoordelen jullie elkaar. Zo groeit je betrouwbaarheidsscore.",
@@ -96,7 +96,7 @@ export default function HoeHetWerktPage() {
         </AlertDescription>
       </Alert>
 
-      <div className="mt-10 flex gap-3">
+      <div className="mt-10 flex flex-wrap gap-3">
         <Link
           href="/registreren"
           className={buttonVariants({ size: "lg" })}

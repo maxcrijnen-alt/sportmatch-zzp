@@ -1,5 +1,5 @@
 import { RespondInvitationForm } from "@/components/jobs/respond-invitation-form";
-import { hasRemainingLesson } from "@/lib/jobs/schedule";
+import { nextLessonDate } from "@/lib/jobs/schedule";
 import { canNegotiateJob } from "@/lib/jobs/negotiation";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -187,7 +187,8 @@ export default async function OpdrachtDetailPage({
       : null;
   const hasReviewed = Boolean(myReviewResult.data);
   const hasValidVog = validVogResult.data === true;
-  const accepting = job.status === "open" && hasRemainingLesson(job, new Date());
+  const nextDate = nextLessonDate(job, new Date());
+  const accepting = job.status === "open" && !!nextDate;
   const hasPendingReview = pendingReviewResult.data === true;
   const segments =
     (segmentsResult.data as (JobSegment & {
@@ -329,7 +330,7 @@ export default async function OpdrachtDetailPage({
             label: "Locatie",
             value: `${job.location?.name ?? "—"} · ${job.location?.city?.name ?? ""}`,
           },
-          { icon: CalendarDays, label: "Datum", value: formatDate(job.starts_on) },
+          { icon: CalendarDays, label: job.recurrence && nextDate ? "Volgende les" : "Datum", value: formatDate(nextDate ?? job.starts_on) },
           {
             icon: Clock,
             label: "Tijd",
@@ -493,7 +494,7 @@ export default async function OpdrachtDetailPage({
               <ul className="mt-2 space-y-1 text-muted-foreground">
                 <li>Opdracht: {job.title}</li>
                 <li>
-                  Datum: {formatDate(job.starts_on)},{" "}
+                  {job.recurrence ? "Volgende les" : "Datum"}: {formatDate(nextDate ?? job.starts_on)},{" "}
                   {formatTime(job.start_time)}–{formatTime(job.end_time)}
                 </li>
                 <li>
