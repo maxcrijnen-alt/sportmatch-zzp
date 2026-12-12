@@ -1,3 +1,5 @@
+import { suggestionReasons, type JobSuggestion } from "@/lib/jobs/suggestions";
+import { hasRemainingLesson } from "@/lib/jobs/schedule";
 import { deriveJobWorkflow } from "@/lib/jobs/workflow";
 import { JobStatusIndicator } from "@/components/jobs/job-status-indicator";
 import { canNegotiateJob } from "@/lib/jobs/negotiation";
@@ -60,7 +62,6 @@ import type {
   JobApplication,
   JobConfirmation,
   JobCounteroffer,
-  JobInvitation,
   Replacement,
   Review,
 } from "@/types/database";
@@ -110,9 +111,9 @@ export default async function OrganisatieOpdrachtDetailPage({
     notFound();
   }
 
+  const accepting = job.status === "open" && hasRemainingLesson(job, new Date());
   const [
     applicationsResult,
-    invitationsResult,
     confirmationResult,
     replacementsResult,
     reviewsResult,
@@ -129,7 +130,6 @@ export default async function OrganisatieOpdrachtDetailPage({
       .select("*")
       .eq("job_id", job.id)
       .order("created_at"),
-    supabase.from("job_invitations").select("*").eq("job_id", job.id),
     supabase.from("job_confirmations").select("*").eq("job_id", job.id).maybeSingle(),
     supabase
       .from("replacements")
@@ -147,12 +147,9 @@ export default async function OrganisatieOpdrachtDetailPage({
       .eq("job_id", job.id)
       .eq("reviewer_id", profile.id),
     supabase.rpc("get_job_contact_details", { p_job: job.id }),
-    // suggesties om uit te nodigen: instructeurs met deze sport als specialisatie
-    supabase
-      .from("instructor_sports")
-      .select("user_id")
-      .eq("sport_id", job.sport_id)
-      .limit(12),
+    accepting
+      ? supabase.rpc("job_suggestions", { p_job: job.id })
+      : Promise.resolve({ data: [], error: null }),
     supabase
       .from("job_application_segments")
       .select("application_id, segment_id"),
@@ -167,7 +164,7 @@ export default async function OrganisatieOpdrachtDetailPage({
         "id, segment_id, application_id, instructor_id, confirmed_at, organization_agreed_at, cancelled_at",
       )
       .eq("job_id", job.id),
-    job.status === "open"
+    accepting
       ? supabase
           .from("organization_instructor_connections")
           .select("id", { count: "exact", head: true })
@@ -180,9 +177,7 @@ export default async function OrganisatieOpdrachtDetailPage({
     (applicationsResult.data as JobApplication[] | null) ?? [];
   const cancellations =
     (cancellationResult.data as Cancellation[] | null) ?? [];
-  const suggestionUserIds = (
-    (suggestionsResult.data as { user_id: string }[] | null) ?? []
-  ).map((row) => row.user_id);
+  const matches = (suggestionsResult.data ?? []) as JobSuggestion[];
   const segmentConfirmations =
     (segmentConfirmationsResult.data as
       | {
@@ -200,7 +195,7 @@ export default async function OrganisatieOpdrachtDetailPage({
   const profileIds = Array.from(
     new Set([
       ...rawApplications.map((application) => application.instructor_id),
-      ...suggestionUserIds,
+      ...matches.map((match) => match.user_id),
       ...segmentConfirmations.map((confirmation) => confirmation.instructor_id),
       ...cancellations.flatMap((cancellation) =>
         cancellation.instructor_id ? [cancellation.instructor_id] : [],
@@ -235,8 +230,6 @@ export default async function OrganisatieOpdrachtDetailPage({
     ids.push(row.segment_id);
     segmentIdsByApplication.set(row.application_id, ids);
   }
-  const invitations =
-    (invitationsResult.data as JobInvitation[] | null) ?? [];
   const confirmation = confirmationResult.data as JobConfirmation | null;
   const replacements = (replacementsResult.data as Replacement[] | null) ?? [];
   const releasedReviews = (reviewsResult.data as Review[] | null) ?? [];
@@ -270,7 +263,7 @@ export default async function OrganisatieOpdrachtDetailPage({
   // Statistieken zijn informatief: ook een instructeur zonder eerdere klus
   // blijft zichtbaar en krijgt expliciet het label "Eerste klus".
   const statsEntries = await Promise.all(
-    profileIds.map(async (instructorId) => {
+    applications.map(async ({ instructor_id: instructorId }) => {
       const { data } = await supabase.rpc("instructor_public_stats", {
         target: instructorId,
       });
@@ -281,18 +274,6 @@ export default async function OrganisatieOpdrachtDetailPage({
     }),
   );
   const statsByInstructor = new Map(statsEntries);
-
-  // Een VOG is een harde uitnodigingsvoorwaarde. Beschikbaarheid is dat niet:
-  // die blijft context die de sportschool samen met de instructeur beoordeelt.
-  const vogEntries = await Promise.all(
-    suggestionUserIds.map(async (userId) => {
-      const { data } = await supabase.rpc("has_valid_vog", {
-        target_user: userId,
-      });
-      return [userId, data === true] as const;
-    }),
-  );
-  const hasValidVogByInstructor = new Map(vogEntries);
 
   // Tegenvoorstellen per reactie
   const applicationIds = applications.map((application) => application.id);
@@ -306,21 +287,10 @@ export default async function OrganisatieOpdrachtDetailPage({
     counteroffers = (data as JobCounteroffer[] | null) ?? [];
   }
 
-  const invitedIds = new Set(invitations.map((invitation) => invitation.instructor_id));
-  const appliedIds = new Set(applications.map((application) => application.instructor_id));
-  const suggestions = suggestionUserIds
-    .filter(
-      (userId) =>
-        profilesById.has(userId) &&
-        hasValidVogByInstructor.get(userId) === true &&
-        !invitedIds.has(userId) &&
-        !appliedIds.has(userId),
-    )
-    .slice(0, 6)
-    .map((userId) => ({
-      user_id: userId,
-      profile: profilesById.get(userId) ?? null,
-    }));
+  const suggestions = matches.flatMap((match) => {
+    const candidate = profilesById.get(match.user_id);
+    return candidate ? [{ ...match, profile: candidate }] : [];
+  });
 
   const workflow = deriveJobWorkflow({
     status: job.status,
@@ -388,6 +358,13 @@ export default async function OrganisatieOpdrachtDetailPage({
         {/* Statusacties */}
         {job.status === "open" ? (
           <div className="flex flex-wrap gap-2">
+            {accepting ? (
+              <a className={buttonVariants({ size: "sm" })} href="#uitnodigen">
+                Instructeurs uitnodigen
+              </a>
+            ) : (
+              <p className="text-sm text-muted-foreground">De laatste les is afgelopen. Sluit de zoekopdracht.</p>
+            )}
             <StopSearchForm jobId={job.id} />
             <Link
               href={`/organisatie/opdrachten/nieuw?duplicate=${job.id}`}
@@ -825,7 +802,7 @@ export default async function OrganisatieOpdrachtDetailPage({
                         </div>
                       ) : null}
 
-                      {job.status === "open" &&
+                      {accepting &&
                       application.status === "pending" &&
                       (job.segments.length === 0 || selectableSegmentIds.length > 0) ? (
                         <div className="flex flex-wrap gap-2 border-t border-border pt-2.5">
@@ -865,15 +842,17 @@ export default async function OrganisatieOpdrachtDetailPage({
           </Card>
 
           {/* Uitnodigen */}
-          {job.status === "open" ? (
-            <Card>
+          {accepting ? (
+            <Card id="uitnodigen" className="scroll-mt-24">
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <CardTitle className="text-base">Instructeurs uitnodigen</CardTitle>
                     <CardDescription>
                       Instructeurs met {job.sport?.name ?? "deze sport"} als
-                      specialisatie.
+                      specialisatie en een geldige VOG. De volgorde weegt vooral
+                      beschikbaarheid en diploma’s. Onbekende gegevens tellen neutraal.
+                      Een uitnodiging legt nog geen les vast.
                     </CardDescription>
                   </div>
                   {poolCount > 0 ? (
@@ -882,49 +861,45 @@ export default async function OrganisatieOpdrachtDetailPage({
                 </div>
               </CardHeader>
               <CardContent className="pt-0">
-                {suggestions.length === 0 ? (
+                {suggestionsResult.error ? (
+                  <p role="alert">Suggesties konden niet worden geladen. Vernieuw de pagina.</p>
+                ) : suggestions.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     Geen extra suggesties gevonden.
                   </p>
                 ) : (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {suggestions.map((suggestion) => {
-                      const stats = statsByInstructor.get(suggestion.user_id);
-                      return (
-                        <div
-                          className="flex items-center justify-between gap-3 rounded-md border border-border p-2.5"
-                          key={suggestion.user_id}
-                        >
-                          <div className="flex items-center gap-3">
-                            <Avatar
-                              name={suggestion.profile?.full_name ?? "?"}
-                              size="sm"
-                              src={suggestion.profile?.avatar_url}
-                            />
-                            <div>
-                              <p className="text-sm font-medium">
-                                {suggestion.profile?.full_name}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                {suggestion.profile?.city?.name ?? "Onbekende plaats"}
-                              </p>
-                              {stats?.review_count ? (
-                                <p className="text-xs text-muted-foreground">
-                                  ★ {stats.avg_rating} · {stats.review_count}{" "}
-                                  reviews · {stats.completed_count} afgerond
-                                </p>
-                              ) : (
-                                <Badge className="mt-1" variant="muted">
-                                  Eerste klus
-                                </Badge>
-                              )}
-                            </div>
+                  <ul className="divide-y divide-border">
+                    {suggestions.map((suggestion) => (
+                      <li
+                        className="flex flex-wrap items-center justify-between gap-3 py-4"
+                        key={suggestion.user_id}
+                      >
+                        <div className="flex min-w-0 flex-1 items-start gap-3 basis-64">
+                          <Avatar
+                            name={suggestion.profile.full_name}
+                            size="sm"
+                            src={suggestion.profile.avatar_url}
+                          />
+                          <div className="min-w-0">
+                            <Link
+                              className="break-words text-sm font-medium hover:underline"
+                              href={`/organisatie/kandidaten/${suggestion.user_id}`}
+                            >
+                              {suggestion.profile.full_name}
+                            </Link>
+                            <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
+                              {suggestionReasons(suggestion).join(" · ")}
+                            </p>
                           </div>
-                          <InviteForm instructorId={suggestion.user_id} jobId={job.id} />
                         </div>
-                      );
-                    })}
-                  </div>
+                        <InviteForm
+                          instructorId={suggestion.user_id}
+                          jobId={job.id}
+                          name={suggestion.profile.full_name}
+                        />
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </CardContent>
             </Card>

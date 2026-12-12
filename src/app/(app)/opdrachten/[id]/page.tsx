@@ -1,3 +1,5 @@
+import { RespondInvitationForm } from "@/components/jobs/respond-invitation-form";
+import { hasRemainingLesson } from "@/lib/jobs/schedule";
 import { canNegotiateJob } from "@/lib/jobs/negotiation";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -45,7 +47,6 @@ import {
 } from "@/lib/labels";
 import {
   respondCounterofferAction,
-  respondInvitationAction,
 } from "@/lib/jobs/actions";
 import { describePay, fetchJobWithRelations } from "@/lib/jobs/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -186,6 +187,7 @@ export default async function OpdrachtDetailPage({
       : null;
   const hasReviewed = Boolean(myReviewResult.data);
   const hasValidVog = validVogResult.data === true;
+  const accepting = job.status === "open" && hasRemainingLesson(job, new Date());
   const hasPendingReview = pendingReviewResult.data === true;
   const segments =
     (segmentsResult.data as (JobSegment & {
@@ -436,7 +438,10 @@ export default async function OpdrachtDetailPage({
       ) : null}
 
       {/* Uitnodiging */}
-      {invitation?.status === "pending" && hasValidVog && !hasPendingReview ? (
+      {job.status === "open" && !accepting ? (
+        <Alert><AlertDescription>Deze opdracht is afgelopen. Je kunt niet meer reageren.</AlertDescription></Alert>
+      ) : null}
+      {accepting && !application && invitation?.status === "pending" && hasValidVog && !hasPendingReview ? (
         <Card className="border-primary">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Je bent uitgenodigd!</CardTitle>
@@ -445,14 +450,7 @@ export default async function OpdrachtDetailPage({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex gap-2 pt-0">
-            <form action={respondInvitationAction.bind(null, invitation.id, true)}>
-              <Button size="sm" type="submit">Accepteren</Button>
-            </form>
-            <form action={respondInvitationAction.bind(null, invitation.id, false)}>
-              <Button size="sm" type="submit" variant="outline">
-                Afslaan
-              </Button>
-            </form>
+            <RespondInvitationForm id={invitation.id} />
           </CardContent>
         </Card>
       ) : null}
@@ -480,7 +478,7 @@ export default async function OpdrachtDetailPage({
       ) : null}
 
       {/* Bevestiging gevraagd */}
-      {isSelected ? (
+      {accepting && isSelected ? (
         <Card className="border-primary">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">De organisatie heeft jou gekozen 🎉</CardTitle>
@@ -622,7 +620,7 @@ export default async function OpdrachtDetailPage({
       ) : null}
 
       {/* Reageren */}
-      {job.status === "open" && !application && !isSelected && hasValidVog && !hasPendingReview ? (
+      {accepting && !application && !isSelected && hasValidVog && !hasPendingReview ? (
         <Card id="aanmelden">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Reageren op deze opdracht</CardTitle>

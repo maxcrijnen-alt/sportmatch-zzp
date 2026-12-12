@@ -330,7 +330,7 @@ export default async function DashboardPage({
           />
         </div>
 
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <Panel>
             <PanelHeader
               count={urgentJobs.length}
@@ -706,7 +706,7 @@ export default async function DashboardPage({
         />
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <DashboardTodoList items={todoItems} />
 
         <div className="space-y-6">

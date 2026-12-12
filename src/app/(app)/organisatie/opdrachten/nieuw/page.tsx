@@ -1,3 +1,4 @@
+import { hasRemainingLesson } from "@/lib/jobs/schedule";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -69,6 +70,7 @@ export default async function NieuweOpdrachtPage({
     lesson &&
     (lesson.source.provider !== "manual" ||
       lesson.cancelled ||
+      !hasRemainingLesson(lesson, new Date()) ||
       !lesson.source.enabled)
   )
     redirect(`/agenda/lessen/${lesson.id}`);

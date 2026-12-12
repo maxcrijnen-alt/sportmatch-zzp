@@ -77,7 +77,10 @@ export function AddExceptionForm() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="note">Notitie (optioneel)</Label>
-          <Input id="note" name="note" placeholder="Bijv. vakantie" />
+          <Input aria-describedby="note-help" id="note" maxLength={500} name="note" placeholder="Bijv. vakantie" />
+          <p className="text-xs text-muted-foreground" id="note-help">
+            Alleen jij ziet deze notitie. Organisaties zien dat je niet beschikbaar bent.
+          </p>
         </div>
         <div className="flex items-end">
           <Button className="w-full" disabled={isPending} type="submit" variant="outline">

@@ -411,7 +411,11 @@ function ReplacementQueue({ events }: { events: AgendaEvent[] }) {
                   <span>Rooster: {event.instructorName}</span>
                 </p>
               </div>
-              {synthetic ? (
+              {event.timeChanged ? (
+                <Link className={buttonVariants({ size: "sm", variant: "outline" })} href={event.detailHref}>
+                  Afspraak controleren
+                </Link>
+              ) : synthetic ? (
                 <span className="shrink-0 text-xs text-muted-foreground">
                   Voorbeeldles · geen echte opdracht
                 </span>
@@ -502,7 +506,7 @@ export function AgendaView({
     ? sortedEvents.filter(activeFilter.match)
     : sortedEvents;
   const replacementQueue = showOverview
-    ? periodEvents.filter((event) => event.state === "replacement_needed")
+    ? periodEvents.filter((event) => event.state === "replacement_needed" && !event.ended)
     : [];
 
   const eventsForDay = (day: Date) =>

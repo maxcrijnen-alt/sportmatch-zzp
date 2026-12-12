@@ -18,6 +18,8 @@ export interface AgendaEvent {
   lessonId?: string;
   sourceLabel?: string;
   scheduleChanged?: boolean;
+  ended?: boolean;
+  timeChanged?: boolean;
   title: string;
   date: string;
   startTime: string;

@@ -37,7 +37,7 @@ export async function startDemoAction(formData: FormData): Promise<void> {
       await cleanupDemoSession(previousSession).catch(() => undefined);
     }
   }
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" });
 
   let demo: Awaited<ReturnType<typeof createDemoSession>>;
   try {

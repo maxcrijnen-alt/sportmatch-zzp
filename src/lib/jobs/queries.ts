@@ -1,4 +1,4 @@
-import { occurrenceDates } from "@/lib/jobs/schedule";
+import { hasRemainingLesson } from "@/lib/jobs/schedule";
 import { dateInAmsterdam } from "@/lib/datetime/amsterdam";
 import { createClient } from "@/lib/supabase/server";
 import type { Job, OpenJobMatch } from "@/types/database";
@@ -75,7 +75,7 @@ export async function fetchOpenJobsWithMatches(): Promise<{
   return {
     jobs: (
       (jobsResult.data as unknown as JobWithRelations[] | null) ?? []
-    ).filter((job) => occurrenceDates(job).some((date) => date >= today)),
+    ).filter((job) => hasRemainingLesson(job, new Date())),
     matches,
   };
 }
