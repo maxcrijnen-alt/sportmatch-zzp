@@ -68,6 +68,7 @@ const legend: { state: AgendaEventState; label: string; lessonsOnly?: boolean }[
  * beschikbaar voor schermlezers via de statusindicator. */
 const shortStateLabels: Record<AgendaEventState, string> = {
   scheduled: "Ingepland",
+  time_changed: "Tijd controleren",
   replacement_needed: "Inval nodig",
   searching: "Nog niemand",
   action_required: "Reacties",
@@ -82,6 +83,7 @@ const shortStateLabels: Record<AgendaEventState, string> = {
 /* Linkerrand per status: in één oogopslag zien waar actie nodig is. */
 const accentClasses: Record<AgendaEventState, string> = {
   scheduled: "border-l-border-strong",
+  time_changed: "border-l-status-pending bg-warning-soft/60",
   replacement_needed: "border-l-status-pending bg-warning-soft/60",
   searching: "border-l-status-searching bg-destructive-soft/50",
   action_required: "border-l-status-pending",
@@ -95,6 +97,7 @@ const accentClasses: Record<AgendaEventState, string> = {
 
 const stateTextClasses: Record<AgendaEventState, string> = {
   scheduled: "text-muted-foreground",
+  time_changed: "text-status-pending",
   replacement_needed: "text-status-pending",
   searching: "text-status-searching",
   action_required: "text-status-pending",
@@ -129,7 +132,7 @@ const focusFilters: {
     label: "Inval nodig",
     hint: "Nog geen opdracht",
     tone: "text-status-pending",
-    match: (event) => event.state === "replacement_needed",
+    match: (event) => event.state === "replacement_needed" && !event.ended,
   },
   {
     key: "open",
@@ -502,7 +505,7 @@ export function AgendaView({
     ? sortedEvents.filter(activeFilter.match)
     : sortedEvents;
   const replacementQueue = showOverview
-    ? periodEvents.filter((event) => event.state === "replacement_needed")
+    ? periodEvents.filter((event) => event.state === "replacement_needed" && !event.ended)
     : [];
 
   const eventsForDay = (day: Date) =>
@@ -825,7 +828,7 @@ export function AgendaView({
             const dayEvents = eventsForDay(day);
             const isToday = format(day, "yyyy-MM-dd") === today;
             const attention = dayEvents.filter((event) =>
-              ["replacement_needed", "searching", "action_required", "planned", "partially_confirmed"].includes(
+              ["time_changed", "replacement_needed", "searching", "action_required", "planned", "partially_confirmed"].includes(
                 event.state,
               ),
             ).length;

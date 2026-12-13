@@ -1,5 +1,7 @@
 "use server";
 
+import { amsterdamDateTimeToInstant } from "@/lib/datetime/amsterdam";
+import { occurrenceDates } from "@/lib/jobs/schedule";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -43,7 +45,7 @@ const createJobSchema = z
     locationId: z.string().uuid("Kies een vestiging."),
     title: z.string().min(5, "Geef de opdracht een duidelijke titel."),
     description: z.string().min(10, "Beschrijf de opdracht."),
-    startsOn: z.string().min(1, "Kies een datum."),
+    startsOn: z.iso.date("Kies een geldige datum."),
     startTime: z.string().min(1, "Kies een begintijd."),
     endTime: z.string().min(1, "Kies een eindtijd."),
     recurrenceNote: z.string().default(""),
@@ -57,7 +59,7 @@ const createJobSchema = z
     qualificationIds: z.array(z.string().uuid()).default([]),
     intervalWeeks: z.coerce.number().int().min(1).max(52).optional(),
     occurrenceCount: z.coerce.number().int().min(2).max(104).optional(),
-    endsOn: z.string().optional(),
+    endsOn: z.iso.date().optional(),
     partialBlockAllowed: z.boolean(),
     saveAsTemplate: z.boolean(),
     templateName: z.string().trim().max(100).default(""),
@@ -202,6 +204,27 @@ export async function createJobAction(
         return initialError("Lessen in een blok moeten direct op elkaar aansluiten.");
       }
     }
+  }
+
+  const dates = occurrenceDates({
+    starts_on: input.startsOn,
+    recurrence: input.jobType === "recurring" ? {
+      interval_weeks: input.intervalWeeks ?? 1,
+      occurrence_count: input.occurrenceCount ?? null,
+      ends_on: input.endsOn ?? null,
+    } : null,
+  });
+  const slots = segments.length ? segments : [input];
+  if (!dates.length || dates.some((date) => slots.some((slot) => {
+    const start = amsterdamDateTimeToInstant(date, slot.startTime);
+    const end = amsterdamDateTimeToInstant(date, slot.endTime);
+    return !start || !end || start >= end;
+  }))) {
+    return initialError("Controleer de datums en Nederlandse lestijden, ook bij de overgang naar zomertijd.");
+  }
+  const firstEnd = amsterdamDateTimeToInstant(input.startsOn, slots.at(-1)!.endTime);
+  if (!firstEnd || firstEnd <= new Date()) {
+    return initialError("Deze les is al afgelopen. Kies een nieuwe datum of tijd.");
   }
 
   if (!orgContext.locations.some((location) => location.id === input.locationId)) {
@@ -573,6 +596,7 @@ export async function applyToJobAction(
 
   revalidatePath(`/opdrachten/${jobId}`);
   revalidatePath("/mijn-reacties");
+  revalidatePath("/dashboard");
   return { error: null, success: "Je reactie is verstuurd!" };
 }
 
@@ -682,21 +706,24 @@ export async function inviteConnectedInstructorsAction(
 
 export async function respondInvitationAction(
   invitationId: string,
-  accept: boolean,
-): Promise<void> {
+  _previous: JobActionState,
+  formData: FormData,
+): Promise<JobActionState> {
   const supabase = await createClient();
-
-  if (!supabase) {
-    return;
+  if (!supabase) return initialError("Je bent niet ingelogd.");
+  const answer = formData.get("answer");
+  if (answer !== "accept" && answer !== "decline") {
+    return initialError("Kies een antwoord.");
   }
-
-  await supabase.rpc("respond_invitation", {
+  const { error } = await supabase.rpc("respond_invitation", {
     p_invitation: invitationId,
-    p_accept: accept,
+    p_accept: answer === "accept",
   });
-
-  revalidatePath("/opdrachten");
+  if (error) return initialError(rpcErrorMessage(error));
+  revalidatePath("/opdrachten", "layout");
   revalidatePath("/mijn-reacties");
+  revalidatePath("/dashboard");
+  return { error: null, success: "Antwoord opgeslagen." };
 }
 
 // ---------------------------------------------------------------------------
@@ -800,6 +827,9 @@ export async function selectCandidateAction(
   }
 
   revalidatePath(`/organisatie/opdrachten/${jobId}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/agenda");
+  revalidatePath("/mijn-reacties");
   return {
     error: null,
     success:
@@ -833,6 +863,9 @@ export async function confirmJobAction(
   }
 
   revalidatePath(`/opdrachten/${jobId}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/agenda");
+  revalidatePath("/mijn-reacties");
   return {
     error: null,
     success: "Opdracht bevestigd! Contactgegevens zijn nu zichtbaar.",

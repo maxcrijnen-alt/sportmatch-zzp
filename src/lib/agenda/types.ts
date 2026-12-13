@@ -2,6 +2,7 @@ import type { JobStatus, UserRole } from "@/types/database";
 
 export type AgendaEventState =
   | "scheduled"
+  | "time_changed"
   | "replacement_needed"
   | "searching"
   | "action_required"
@@ -18,6 +19,8 @@ export interface AgendaEvent {
   lessonId?: string;
   sourceLabel?: string;
   scheduleChanged?: boolean;
+  ended?: boolean;
+  timeChanged?: boolean;
   title: string;
   date: string;
   startTime: string;

@@ -147,3 +147,21 @@ test("ICS onderscheidt ingepland van onvervulde invalbehoefte", () => {
   expect(calendarStatusForState("replacement_needed")).toBe("TENTATIVE");
   expect(calendarStatusForState("cancelled")).toBe("CANCELLED");
 });
+
+test("verplaatste les verplaatst de bevestigde boeking niet in de agenda of ICS", () => {
+  const job = {
+    ...event, lessonId: undefined, id: "original", jobId: "job",
+    state: "confirmed" as const, instructorName: "Invaller",
+  };
+  const changed = {
+    ...event, jobId: "job", timeChanged: true, scheduleChanged: true,
+    state: "time_changed" as const, startTime: "10:00", endTime: "11:00",
+  };
+  const result = mergeLessonEvents([job], [changed]);
+  expect(result).toHaveLength(2);
+  expect(result).toContainEqual(job);
+  const moved = result.find((item) => item.lessonId === changed.lessonId)!;
+  expect(moved.jobId).toBeNull();
+  expect(moved.instructorName).not.toBe("Invaller");
+  expect(calendarStatusForState(moved.state)).toBe("TENTATIVE");
+});

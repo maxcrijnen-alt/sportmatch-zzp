@@ -1,8 +1,7 @@
-# Lesrooster en koppelingen — 12 november 2026
+# Lesrooster en koppelingen — 12 december 2026
 
-Deze uitbreiding bouwt voort op main `5775ecc` (de geïntegreerde redesign en
-workflowfixes). PR #70, `bd0a42b`, blijft een afzonderlijke privacyfix. Er is geen
-live koppeling aangezet en geen externe configuratie gewijzigd.
+Het handmatige rooster en de privacyfix uit PR #70 zijn onderdeel van main
+`94317ad`. Geen van de drie commerciële koppelingen is geactiveerd.
 
 ## Beschikbaar in deze branch
 
@@ -50,8 +49,10 @@ vastgesteld bronformaat met betrouwbare occurrence-, wijzigings- en annulerings-
 `AgendaProvider` blijft het weergavecontract. `agendaProvider` combineert de
 bestaande `sportMatchAgendaProvider` met `lessonAgendaProvider`. Voor instructeurs
 blijft alleen de eigen bestaande opdrachtagenda zichtbaar. Een gekoppelde
-opdracht verschijnt één keer, met de bestaande workflowstatus en het actuele
-rooster. Losse/terugkerende opdrachten en lessenblokken blijven ondersteund.
+opdracht verschijnt op het gepubliceerde tijdstip. Zolang de tijden overeenkomen
+wordt de bronles ermee samengevoegd. Na verplaatsing toont de agenda apart
+de nieuwe lestijd met “Tijd controleren”. De koppeling blijft bestaan en er
+verschijnt geen tweede publicatieactie. Losse/terugkerende opdrachten en lessenblokken blijven ondersteund.
 
 `LessonSourceProvider` is het aparte server-only broncontract; alleen de
 synthetische implementatie bestaat. Een toekomstige adapter levert minimale,
@@ -113,7 +114,7 @@ echte leveranciercontract. Het prototype claimt geen automatische live-sync.
 ## Migratie en pilot
 
 `20261112110906_organization_lesson_agenda.sql` is additief en volgt zowel de
-main-migrations als PR #70 (`20261109154821`). Geen backfill of remote uitvoering.
+main-migrations als PR #70 (`20261109154821`). Beide versies staan in de migratiehistorie.
 De samengestelde `jobs_location_organization_fk` vervangt de enkelvoudige
 vestigings-FK atomair, zodat PostgREST één eenduidige vestigingsrelatie behoudt.
 Hij is NOT VALID: nieuwe
@@ -123,9 +124,7 @@ en valideer de constraint in staging vóór een productie-uitrol.
 
 Registratie/bevestiging, recovery, uitnodigingen/reacties en wederzijdse
 bevestiging worden door de bestaande volledige geïsoleerde CI-suite bewaakt.
-Deze branch wijzigt die flows niet. De bekende instructeursprivacyfix blijft in
-[PR #70](https://github.com/maxcrijnen-alt/sportmatch-zzp/pull/70), die vóór een
-pilot met persoonsgegevens afzonderlijk beoordeeld en uitgerold moet worden.
+De pilotbranch voegt controles op verlopen en overlappende lessen toe.
 Zie [PILOT_READINESS.md](PILOT_READINESS.md) voor externe SMTP-/Auth-configuratie
 en voorwaarden; eerdere live inventarisaties zijn geen nieuwe verificatie.
 

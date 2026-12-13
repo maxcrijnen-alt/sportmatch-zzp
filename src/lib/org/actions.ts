@@ -185,8 +185,6 @@ export async function removeMemberAction(memberId: string): Promise<void> {
 
 export async function acceptOrgInviteAction(
   memberId: string,
-  _previous: OrgActionState,
-  _formData: FormData,
 ): Promise<OrgActionState> {
   const profile = await getSessionProfile();
   const supabase = await createClient();

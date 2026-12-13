@@ -1,3 +1,5 @@
+import { hasRemainingLesson, type RecurringSchedule } from "@/lib/jobs/schedule";
+import { RespondInvitationForm } from "@/components/jobs/respond-invitation-form";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -20,7 +22,6 @@ import {
   jobTypeLabels,
 } from "@/lib/labels";
 import {
-  respondInvitationAction,
   withdrawApplicationAction,
 } from "@/lib/jobs/actions";
 import { createClient } from "@/lib/supabase/server";
@@ -40,11 +41,13 @@ interface JobSummary
     Job,
     "id" | "title" | "starts_on" | "start_time" | "end_time" | "job_type" | "status"
   > {
+  recurrence: RecurringSchedule["recurrence"];
   location: { city: { name: string } | null } | null;
 }
 
 const JOB_SUMMARY_SELECT = `
   id, title, starts_on, start_time, end_time, job_type, status,
+  recurrence:job_recurrence_rules(interval_weeks,ends_on,occurrence_count),
   location:organization_locations (city:cities (name))
 `;
 
@@ -80,9 +83,12 @@ export default async function MijnReactiesPage() {
       job: JobSummary | null;
     })[]) ?? [];
   const invitations =
-    (invitationsResult.data as unknown as (JobInvitation & {
+    ((invitationsResult.data as unknown as (JobInvitation & {
       job: JobSummary | null;
-    })[]) ?? [];
+    })[]) ?? []).filter(({ job }) =>
+      job?.status === "open" && hasRemainingLesson(job, new Date()) &&
+      !applications.some((application) => application.job_id === job.id),
+    );
   const confirmations =
     (confirmationsResult.data as unknown as (JobConfirmation & {
       job: JobSummary | null;
@@ -123,22 +129,7 @@ export default async function MijnReactiesPage() {
                   </Link>
                   <JobLine job={invitation.job} />
                 </div>
-                <div className="flex gap-2">
-                  <form
-                    action={respondInvitationAction.bind(null, invitation.id, true)}
-                  >
-                    <Button size="sm" type="submit">
-                      Accepteren
-                    </Button>
-                  </form>
-                  <form
-                    action={respondInvitationAction.bind(null, invitation.id, false)}
-                  >
-                    <Button size="sm" type="submit" variant="outline">
-                      Afslaan
-                    </Button>
-                  </form>
-                </div>
+                <RespondInvitationForm id={invitation.id} />
               </div>
             ))}
           </CardContent>

@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { deriveLessonState } from "@/lib/jobs/workflow";
 import type { JobStatus } from "@/types/database";
 
 export interface AgendaSource {
@@ -36,14 +37,24 @@ export interface ScheduledLesson {
   replacement: {
     job_id: string;
     lesson_revision: number;
-    job: { status: JobStatus };
+    job: {
+      status: JobStatus;
+      starts_on: string;
+      start_time: string;
+      end_time: string;
+      confirmations: { confirmed_at: string | null; organization_agreed_at: string | null } | null;
+      applications: { status: string }[];
+    };
   } | null;
 }
 
 const lessonSelect = `id,source_id,organization_id,location_id,external_id,title,sport_id,lesson_type,
   starts_on,start_time,end_time,instructor_label,needs_substitute,cancelled,revision,
   source:agenda_sources!inner(provider,enabled),location:organization_locations(name),
-  sport:sports(name),replacement:lesson_replacement_jobs(job_id,lesson_revision,job:jobs(status))`;
+  sport:sports(name),replacement:lesson_replacement_jobs(job_id,lesson_revision,job:jobs(
+    status,starts_on,start_time,end_time,
+    confirmations:job_confirmations(confirmed_at,organization_agreed_at),
+    applications:job_applications(status)))`;
 
 export async function listScheduledLessons(
   organizationId: string,
@@ -100,4 +111,25 @@ export async function listAgendaSources(organizationId: string) {
     .eq("organization_id", organizationId);
   if (error) throw new Error("De roosterbronnen konden niet worden geladen.");
   return (data ?? []) as AgendaSource[];
+}
+
+export function scheduledLessonState(lesson: ScheduledLesson) {
+  if (lesson.cancelled) return "cancelled";
+  const job = lesson.replacement?.job;
+  if (!job) return lesson.needs_substitute ? "replacement_needed" : "scheduled";
+  if (lessonTimeChanged(lesson)) return "time_changed";
+  return deriveLessonState(
+    job.status,
+    job.confirmations ?? undefined,
+    job.applications.filter((application) => application.status === "pending").length,
+  );
+}
+
+export function lessonTimeChanged(lesson: ScheduledLesson) {
+  const job = lesson.replacement?.job;
+  return !!job && (
+    job.starts_on !== lesson.starts_on ||
+    job.start_time !== lesson.start_time ||
+    job.end_time !== lesson.end_time
+  );
 }

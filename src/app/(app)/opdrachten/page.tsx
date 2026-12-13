@@ -1,3 +1,4 @@
+import { nextLessonDate } from "@/lib/jobs/schedule";
 import { cn } from "@/lib/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -77,6 +78,7 @@ export default async function OpdrachtenPage({
     (applicationsResult.data ?? []).map((application) => application.job_id as string),
   );
 
+  const now = new Date();
   const filtered = jobs
     .filter((job) => {
       const match = matches.get(job.id);
@@ -90,7 +92,7 @@ export default async function OpdrachtenPage({
       if (filters.type && job.job_type !== filters.type) {
         return false;
       }
-      if (filters.datum && job.starts_on !== filters.datum) {
+      if (filters.datum && !nextLessonDate(job, now, filters.datum)) {
         return false;
       }
       if (filters.maxkm && match?.distance_km != null) {
@@ -319,6 +321,7 @@ export default async function OpdrachtenPage({
                 }
                 actionLabel={appliedJobIds.has(job.id) ? "Reactie bekijken" : "Aanmelden"}
                 href={`/opdrachten/${job.id}`}
+                date={nextLessonDate(job, now, filters.datum)}
                 job={job}
                 key={job.id}
                 match={matches.get(job.id)}
