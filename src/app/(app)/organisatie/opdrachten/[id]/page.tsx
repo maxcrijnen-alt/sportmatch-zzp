@@ -868,7 +868,7 @@ export default async function OrganisatieOpdrachtDetailPage({
                 </div>
               </CardHeader>
               <CardContent className="pt-0">
-                <p role="status" className="mb-2 text-sm text-muted-foreground">
+                <p role="status" aria-label="Openstaande uitnodigingen" className="mb-2 text-sm text-muted-foreground">
                   {invitationsResult.count === null
                     ? "Aantal openstaande uitnodigingen tijdelijk onbekend."
                     : `Openstaande uitnodigingen · ${invitationsResult.count}`}
