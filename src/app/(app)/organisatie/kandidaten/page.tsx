@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/page";
 import { Stars } from "@/components/ui/stars";
 import { getSessionProfile } from "@/lib/auth/session";
+import { subscriptionGrantsAccess } from "@/lib/billing/access";
 import {
   activeFilterCount,
   CANDIDATE_PAGE_SIZE,
@@ -42,6 +43,7 @@ import { formatDate } from "@/lib/labels";
 import { getOrgContext } from "@/lib/org/context";
 import { resolveLocationFilter } from "@/lib/org/location-filter";
 import { createClient } from "@/lib/supabase/server";
+import type { Subscription } from "@/types/database";
 
 export const metadata: Metadata = {
   title: "Kandidaten",
@@ -100,8 +102,14 @@ export default async function KandidatenPage({
 
   // The inbox is paginated server side (bounded responses, exact count) with
   // the existing job and location filters.
-  const [openJobsResult, applicationsPage, sportsResult, lessonTypesResult] =
-    await Promise.all([
+  const [
+    openJobsResult,
+    applicationsPage,
+    sportsResult,
+    lessonTypesResult,
+    pendingReviewResult,
+    subscriptionsResult,
+  ] = await Promise.all([
       openJobsQuery,
       getApplicationsPage(supabase, {
         organizationId,
@@ -115,12 +123,33 @@ export default async function KandidatenPage({
         .select("id, name, sport_id, is_active, sort_order")
         .order("sort_order")
         .order("name"),
+      supabase.rpc("has_pending_review", { target_user: profile.id }),
+      supabase
+        .from("subscriptions")
+        .select("*")
+        .in("location_id", orgContext.locations.map((location) => location.id)),
     ]);
 
   const openJobs = (openJobsResult.data as unknown as OpenJobRow[] | null) ?? [];
   const selectedJob = jobParam ? openJobs.find((job) => job.id === jobParam) ?? null : null;
   const selectedJobId = selectedJob?.id ?? null;
   const selectedJobEnded = selectedJob !== null && !hasRemainingLesson(selectedJob, new Date());
+  // Waarom de sportschool zelf nu niet kan uitnodigen; dezelfde voorwaarden
+  // als invite_instructor. Redenen aan de kant van een instructeur blijven weg.
+  const hasPendingReview = pendingReviewResult.data === true;
+  const activeLocationIds = new Set(
+    ((subscriptionsResult.data as Subscription[] | null) ?? [])
+      .filter((subscription) => subscriptionGrantsAccess(subscription))
+      .map((subscription) => subscription.location_id),
+  );
+  const jobLocationIds = new Set(
+    (selectedJob ? [selectedJob] : openJobs).map((job) => job.location_id),
+  );
+  const inactiveLocations = subscriptionsResult.error
+    ? []
+    : orgContext.locations.filter(
+        (location) => jobLocationIds.has(location.id) && !activeLocationIds.has(location.id),
+      );
   const applications = applicationsPage.applications;
   const sports = (sportsResult.data as { id: string; name: string; is_active: boolean }[] | null) ?? [];
   const lessonTypes =
@@ -439,6 +468,30 @@ export default async function KandidatenPage({
                   ? "Beschikbaarheid hoort bij één opdracht: kies eerst een opdracht. "
                   : ""}
                 Ongeldige filterwaarden zijn genegeerd.
+              </AlertDescription>
+            </Alert>
+          </div>
+        ) : null}
+        {hasPendingReview ? (
+          <div className="border-b border-border px-4 py-3 sm:px-5">
+            <Alert variant="warning">
+              <AlertDescription>
+                Rond eerst je openstaande beoordeling af. Daarna kun je weer
+                uitnodigen.
+              </AlertDescription>
+            </Alert>
+          </div>
+        ) : null}
+        {inactiveLocations.length > 0 ? (
+          <div className="border-b border-border px-4 py-3 sm:px-5">
+            <Alert variant="warning">
+              <AlertDescription>
+                Geen actief abonnement voor{" "}
+                {inactiveLocations.map((location) => location.name).join(", ")}. Je
+                kunt daar niemand uitnodigen.{" "}
+                <Link className="font-medium underline" href="/abonnement">
+                  Bekijk abonnementen
+                </Link>
               </AlertDescription>
             </Alert>
           </div>

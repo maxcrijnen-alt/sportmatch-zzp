@@ -43,15 +43,19 @@ create index if not exists availability_rules_user_idx
 -- Availability for a job uses existing data only and looks at every remaining
 -- lesson, like private.job_suggestions:
 --   unavailable  a "not available" exception on one of the dates, a confirmed
---                overlapping booking (selection refuses those as well), or
---                weekly rules exist and do not cover the job time
+--                overlapping booking (selection refuses those as well),
+--                weekly rules exist and do not cover the job time, or the
+--                instructor has no active access and cannot accept anything
 --   available    every date has an "available" exception or a covering rule
 --   unknown      otherwise (no weekly rules)
 -- Jobs whose last lesson has ended take no part in matching.
 --
--- can_invite is one combined flag for the action job: valid VOG, access, no
--- conflicting booking and a remaining lesson. It gives no reason on purpose,
--- so subscriptions and bookings elsewhere are not disclosed separately.
+-- can_invite tells whether invite_instructor accepts the action job now. On the
+-- instructor's side: valid VOG, access and no conflicting booking. On the
+-- caller's side: a remaining lesson, active access for the location and no
+-- pending review; the page explains those, they concern the caller only.
+-- An instructor without access and one with a booking elsewhere both appear as
+-- unavailable and not invitable, so one search does not tell which it is.
 -- ---------------------------------------------------------------------------
 create function public.search_organization_candidates(
   p_organization uuid,
@@ -116,6 +120,7 @@ declare
   v_pattern text;
   v_job_location uuid;
   v_demo_session uuid;
+  v_pending_review boolean;
   v_today date := (now() at time zone 'Europe/Amsterdam')::date;
 begin
   if auth.uid() is null
@@ -181,6 +186,9 @@ begin
   -- comparing against the caller's own demo session (NULL for production).
   v_demo_session := public.current_demo_session_id();
 
+  -- Blocks every invitation by this caller, like invite_instructor.
+  v_pending_review := private.has_pending_review(auth.uid());
+
   -- CTEs are MATERIALIZED on purpose: each is evaluated exactly once, also
   -- when row estimates are poor. The planner has no statistics on them, so
   -- nested loops are discouraged (function setting) in favour of hash joins.
@@ -208,6 +216,7 @@ begin
     select j.id, j.sport_id, j.lesson_type_id, j.starts_on, j.start_time, j.end_time,
            extract(dow from j.starts_on)::smallint as weekday,
            ol.lat, ol.lng,
+           private.location_has_access(j.location_id) as location_active,
            coalesce((
              select array_agg(distinct r.qualification_id)
              from public.job_requirements r
@@ -352,7 +361,7 @@ begin
            ip.work_experience,
            ip.hourly_rate_cents,
            (vog.uid is not null) as vog,
-           (vog.uid is not null and access.uid is not null) as may_accept,
+           (access.uid is not null) as has_access,
            (pool.uid is not null) as is_pool,
            (worked.uid is not null) as is_worked,
            pa.job_id as pending_job,
@@ -397,7 +406,7 @@ begin
   universe as materialized (
     select b.*
     from base b
-    where b.may_accept or b.is_pool or b.is_worked or b.pending_job is not null or b.is_invited
+    where (b.vog and b.has_access) or b.is_pool or b.is_worked or b.pending_job is not null or b.is_invited
   ),
   -- Mirrors public.instructor_has_schedule_conflict(user, job, start, end)
   -- for every open target job, including every lesson of recurring bookings.
@@ -458,6 +467,7 @@ begin
              else round(public.distance_km(u.lat, u.lng, tj.lat, tj.lng)::numeric, 1)
            end as km,
            case
+             when not u.has_access then 'unavailable'
              when e.absent then 'unavailable'
              when b.uid is not null then 'unavailable'
              when e.present = cardinality(tj.dates) then 'available'
@@ -471,7 +481,8 @@ begin
              when u.has_rules then 'unavailable'
              else 'unknown'
            end as availability,
-           (u.may_accept and b.uid is null) as invitable
+           (u.vog and u.has_access and b.uid is null
+             and tj.location_active and not v_pending_review) as invitable
     from universe u
     cross join target_jobs tj
     left join exceptions e on e.uid = u.uid and e.job_id = tj.id
@@ -508,7 +519,7 @@ begin
     where f.eligible
       and (f.km is null or f.km <= u.travel_km)
       and f.availability <> 'unavailable'
-    order by f.uid, score desc, f.starts_on, f.job_id
+    order by f.uid, f.invitable desc, score desc, f.starts_on, f.job_id
   ),
   evaluated as materialized (
     select u.*,

@@ -658,6 +658,16 @@ begin
        pg_temp.cd('org_a'), p_query => 'Zonder Toegang') s) = array['Zonder Toegang Poule:false'],
     'instructors without access');
 
+  -- Without access looks exactly like a booking elsewhere: no field tells that
+  -- the subscription is the reason.
+  perform pg_temp.check(
+    (select (s.availability, s.can_invite, s.match_job_id, s.match_score) is not distinct from
+            (b.availability, b.can_invite, b.match_job_id, b.match_score)
+            and s.availability = 'unavailable'
+     from public.search_organization_candidates(pg_temp.cd('org_a'), p_job => v_series, p_query => 'Zonder Toegang Poule') s,
+          public.search_organization_candidates(pg_temp.cd('org_a'), p_job => v_series, p_query => 'Serie Bezet') b),
+    'missing access is distinguishable from a booking elsewhere');
+
   -- A finished job matches nobody, is never the action job, and invites nobody.
   perform pg_temp.check(not exists (
     select 1 from public.search_organization_candidates(pg_temp.cd('org_a'), p_job => pg_temp.cd('job_elapsed')) s
@@ -692,6 +702,39 @@ begin
     perform pg_temp.check(r.can_invite = not v_refused, 'can_invite differs from invite_instructor for ' || r.full_name);
   end loop;
 end $$;
+
+-- The caller's own blocks: inactive location access and a pending review.
+create function pg_temp.check_blocked(expected text, label text) returns void
+language plpgsql security invoker set search_path = '' as $$
+begin
+  perform pg_temp.check(not exists (
+    select 1 from public.search_organization_candidates(pg_temp.cd('org_a'), p_job => pg_temp.cd('job_open'), p_limit => 50) s
+    where s.can_invite), label || ': invitation offered for the selected job');
+  perform pg_temp.check(not exists (
+    select 1 from public.search_organization_candidates(pg_temp.cd('org_a'), p_limit => 50) s
+    where s.can_invite), label || ': invitation offered without a selected job');
+  perform pg_temp.expect_error(format('select public.invite_instructor(%L, %L)', pg_temp.cd('job_open'), pg_temp.cd('alpha')),
+    'P0001', expected);
+end $$;
+do $$ begin
+  perform pg_temp.check((select s.can_invite from public.search_organization_candidates(
+    pg_temp.cd('org_a'), p_job => pg_temp.cd('job_open'), p_query => 'Alpha') s), 'alpha invitable before the blocks');
+end $$;
+update public.subscriptions set status = 'expired' where location_id = pg_temp.cd('loc_utrecht');
+select pg_temp.check_blocked('abonnement voor deze vestiging', 'inactive location');
+-- With another active location the match moves to the job that can be filled.
+insert into public.jobs (id, organization_id, location_id, created_by, job_type, sport_id,
+                         title, starts_on, start_time, end_time, pay_type, pay_hourly_rate_cents, status)
+values (pg_temp.cd('job_ams'), pg_temp.cd('org_a'), pg_temp.cd('loc_amsterdam'), pg_temp.cd('owner'), 'one_time',
+        (select id from public.sports where slug = 'fitness'), 'Amsterdam', date '2030-06-12', '10:00', '11:00', 'hourly', 4500, 'open');
+update public.instructor_profiles set travel_distance_km = 60 where user_id = pg_temp.cd('alpha');
+do $$ begin
+  perform pg_temp.check((select s.can_invite and s.match_job_id = pg_temp.cd('job_ams') from public.search_organization_candidates(
+    pg_temp.cd('org_a'), p_query => 'Alpha') s), 'job at an active location not preferred');
+end $$;
+update public.subscriptions set status = 'active' where location_id = pg_temp.cd('loc_utrecht');
+delete from public.reviews where job_id = pg_temp.cd('job_done') and reviewer_id = pg_temp.cd('owner');
+select pg_temp.check_blocked('beoordeling openstaan', 'pending review');
 rollback to savepoint invitation_rules;
 set role authenticated;
 

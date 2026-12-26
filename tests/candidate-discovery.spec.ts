@@ -337,6 +337,24 @@ test("kandidaten zoeken, filteren, sorteren, pagineren en uitnodigen over de vol
     await page.goto(q(`&job=${ruleJob("Voorbij")}`));
     await expect(results.getByText(/De laatste les van deze opdracht is afgelopen/)).toBeVisible();
     await expect(results.getByRole("button", { name: "Uitnodigen" })).toHaveCount(0);
+    // The gym's own blocks hide the button and give the reason.
+    const freeSearch = q(`%20Bulk%20003&job=${ruleJob("Reeks")}`);
+    expect((await admin.from("subscriptions").update({ status: "expired" }).eq("location_id", locationA)).error).toBeNull();
+    await page.goto(freeSearch);
+    await expect(results.getByText(/Geen actief abonnement voor Centrum/)).toBeVisible();
+    await expect(cards).toHaveCount(1);
+    await expect(results.getByRole("button", { name: "Uitnodigen" })).toHaveCount(0);
+    expect((await admin.from("subscriptions").update({ status: "active" }).eq("location_id", locationA)).error).toBeNull();
+    expect((await admin.from("reviews").delete().eq("job_id", doneJob).eq("reviewer_id", ownerId)).error).toBeNull();
+    await page.goto(freeSearch);
+    await expect(results.getByText(/Rond eerst je openstaande beoordeling af/)).toBeVisible();
+    await expect(cards).toHaveCount(1);
+    await expect(results.getByRole("button", { name: "Uitnodigen" })).toHaveCount(0);
+    expect((await admin.from("reviews").insert({
+      job_id: doneJob, reviewer_id: ownerId, reviewee_id: alphaId, side: "organization", rating: 5, released_at: now,
+    })).error).toBeNull();
+    await page.goto(freeSearch);
+    await expect(results.getByRole("button", { name: "Uitnodigen" })).toBeVisible();
     expect((await admin.from("jobs").delete()
       .in("id", ruleJobs.data!.map((job) => job.id))).error).toBeNull();
     await page.goto(q(`&relatie=uitgenodigd`));
