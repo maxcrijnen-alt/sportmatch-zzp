@@ -7,7 +7,7 @@ import type { PartySide } from "@/types/database";
  * opgeslagen; het label is uitsluitend presentatie en mag dus wijzigen.
  * Houd de codes gelijk aan de `reviews_attributes_valid`-constraint en de
  * `submit_review`-RPC in
- * `supabase/migrations/20261115013000_review_attributes.sql`.
+ * `supabase/migrations/20261226160000_review_attributes.sql`.
  *
  * `side` is de partij die beoordeelt:
  *   - "organization": een sportschool beoordeelt een instructeur

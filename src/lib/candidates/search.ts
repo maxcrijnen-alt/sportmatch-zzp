@@ -32,6 +32,7 @@ export interface CandidateSearchRow {
   match_job_id: string | null;
   match_score: number | null;
   availability: CandidateAvailability | null;
+  can_invite: boolean;
   distance_km: number | string | null;
   total_count: number;
   page_offset: number;
@@ -63,6 +64,8 @@ export interface Candidate {
   matchJobId: string | null;
   matchScore: number | null;
   availability: CandidateAvailability | null;
+  /** Of een uitnodiging voor `actionJobId` nu wordt geaccepteerd; zonder reden. */
+  canInvite: boolean;
   /** `null` wanneer de woonplaats geen coördinaten heeft. */
   distanceKm: number | null;
 }
@@ -128,6 +131,7 @@ export async function searchCandidates(
       matchJobId: row.match_job_id,
       matchScore: row.match_score,
       availability: row.availability,
+      canInvite: row.can_invite,
       distanceKm: toNumber(row.distance_km),
     })),
     total,

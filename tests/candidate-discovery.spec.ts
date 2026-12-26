@@ -297,7 +297,48 @@ test("kandidaten zoeken, filteren, sorteren, pagineren en uitnodigen over de vol
     const duplicate = await ownerClient.rpc("invite_instructor", {
       p_job: openJob, p_instructor: alphaId, p_message: "",
     });
-    expect(duplicate.error?.code).toBe("23505");
+    expect(duplicate.error?.code).toBe("SM001");
+
+    // The screen only offers invitations that the workflow accepts: a booking
+    // during a later lesson of a series counts, a finished job invites nobody.
+    const [bookedId, freeId] = bulkIds;
+    const ruleJobs = await admin.from("jobs").insert([
+      { ...baseJob, job_type: "recurring", organization_id: orgIds[0], location_id: locationA, created_by: ownerId,
+        title: `${prefix} Reeks`, starts_on: jobDate, status: "open" },
+      { ...baseJob, organization_id: orgIds[1], location_id: locationB, created_by: otherOwnerId,
+        title: `${prefix} Bezet`, starts_on: addCalendarDays(jobDate, 14), status: "confirmed" },
+      { ...baseJob, organization_id: orgIds[0], location_id: locationA, created_by: ownerId,
+        title: `${prefix} Voorbij`, starts_on: addCalendarDays(dateInAmsterdam(new Date()), -3), status: "open" },
+    ]).select("id, title");
+    expect(ruleJobs.error).toBeNull();
+    const ruleJob = (title: string) => ruleJobs.data!.find((job) => job.title === `${prefix} ${title}`)!.id;
+    expect((await admin.from("job_recurrence_rules")
+      .insert({ job_id: ruleJob("Reeks"), interval_weeks: 1, occurrence_count: 4 })).error).toBeNull();
+    const booked = await admin.from("job_applications")
+      .insert({ job_id: ruleJob("Bezet"), instructor_id: bookedId, status: "accepted" }).select("id").single();
+    expect(booked.error).toBeNull();
+    expect((await admin.from("job_confirmations").insert({
+      job_id: ruleJob("Bezet"), application_id: booked.data!.id, instructor_id: bookedId, terms: {},
+      organization_agreed_at: now, organization_agreed_by: otherOwnerId, instructor_agreed_at: now, confirmed_at: now,
+    })).error).toBeNull();
+    await page.goto(q(`%20Bulk%2000&job=${ruleJob("Reeks")}`));
+    const bookedCard = cards.filter({ hasText: `${prefix} Bulk 001` });
+    await expect(bookedCard.getByText("Niet beschikbaar", { exact: true })).toBeVisible();
+    await expect(bookedCard.getByText("Nu niet uit te nodigen voor deze opdracht")).toBeVisible();
+    await expect(bookedCard.getByRole("button", { name: "Uitnodigen" })).toHaveCount(0);
+    expect((await ownerClient.rpc("invite_instructor", {
+      p_job: ruleJob("Reeks"), p_instructor: bookedId, p_message: "",
+    })).error?.code).toBe("SM001");
+    const freeCard = cards.filter({ hasText: `${prefix} Bulk 002` });
+    await expect(freeCard.getByRole("button", { name: "Uitnodigen" })).toBeVisible();
+    expect((await ownerClient.rpc("invite_instructor", {
+      p_job: ruleJob("Reeks"), p_instructor: freeId, p_message: "",
+    })).error).toBeNull();
+    await page.goto(q(`&job=${ruleJob("Voorbij")}`));
+    await expect(results.getByText(/De laatste les van deze opdracht is afgelopen/)).toBeVisible();
+    await expect(results.getByRole("button", { name: "Uitnodigen" })).toHaveCount(0);
+    expect((await admin.from("jobs").delete()
+      .in("id", ruleJobs.data!.map((job) => job.id))).error).toBeNull();
     await page.goto(q(`&relatie=uitgenodigd`));
     expect(await cardNames()).toEqual([`${prefix} Alpha`]);
 

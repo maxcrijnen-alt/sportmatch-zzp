@@ -37,6 +37,7 @@ import {
   parseApplicationsPage,
 } from "@/lib/candidates/applications";
 import { getApplicantSummaries, searchCandidates } from "@/lib/candidates/search";
+import { hasRemainingLesson, type RecurringSchedule } from "@/lib/jobs/schedule";
 import { formatDate } from "@/lib/labels";
 import { getOrgContext } from "@/lib/org/context";
 import { resolveLocationFilter } from "@/lib/org/location-filter";
@@ -52,6 +53,9 @@ interface OpenJobRow {
   sport_id: string;
   lesson_type_id: string | null;
   location_id: string;
+  starts_on: string;
+  end_time: string;
+  recurrence: RecurringSchedule["recurrence"];
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,7 +89,9 @@ export default async function KandidatenPage({
 
   let openJobsQuery = supabase
     .from("jobs")
-    .select("id,title,sport_id,lesson_type_id,location_id")
+    .select(
+      "id,title,sport_id,lesson_type_id,location_id,starts_on,end_time,recurrence:job_recurrence_rules(interval_weeks,ends_on,occurrence_count)",
+    )
     .eq("organization_id", organizationId)
     .eq("status", "open")
     .order("starts_on")
@@ -111,9 +117,10 @@ export default async function KandidatenPage({
         .order("name"),
     ]);
 
-  const openJobs = (openJobsResult.data as OpenJobRow[] | null) ?? [];
+  const openJobs = (openJobsResult.data as unknown as OpenJobRow[] | null) ?? [];
   const selectedJob = jobParam ? openJobs.find((job) => job.id === jobParam) ?? null : null;
   const selectedJobId = selectedJob?.id ?? null;
+  const selectedJobEnded = selectedJob !== null && !hasRemainingLesson(selectedJob, new Date());
   const applications = applicationsPage.applications;
   const sports = (sportsResult.data as { id: string; name: string; is_active: boolean }[] | null) ?? [];
   const lessonTypes =
@@ -432,6 +439,16 @@ export default async function KandidatenPage({
                   ? "Beschikbaarheid hoort bij één opdracht: kies eerst een opdracht. "
                   : ""}
                 Ongeldige filterwaarden zijn genegeerd.
+              </AlertDescription>
+            </Alert>
+          </div>
+        ) : null}
+        {selectedJobEnded ? (
+          <div className="border-b border-border px-4 py-3 sm:px-5">
+            <Alert variant="warning">
+              <AlertDescription>
+                De laatste les van deze opdracht is afgelopen. Je kunt niemand
+                meer uitnodigen.
               </AlertDescription>
             </Alert>
           </div>

@@ -119,7 +119,13 @@ export function CandidateCard({
           Uitnodigen kan na een goedgekeurde VOG
         </span>
       );
-    } else if (selectedJobId || candidate.matchJobId) {
+    } else if (!candidate.canInvite) {
+      inviteAction = (
+        <span className="text-xs text-muted-foreground">
+          Nu niet uit te nodigen voor deze opdracht
+        </span>
+      );
+    } else {
       inviteAction = (
         <InviteForm instructorId={candidate.id} jobId={candidate.actionJobId} />
       );

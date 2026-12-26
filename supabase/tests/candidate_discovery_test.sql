@@ -574,6 +574,128 @@ end $$;
 set role authenticated;
 
 -- ---------------------------------------------------------------------------
+-- Invitation rules since 20261212201900: every remaining lesson of a series
+-- counts, finished jobs accept nobody and an instructor needs access. The
+-- search must never offer an invitation that invite_instructor refuses.
+-- Runs in a savepoint; the fixtures disappear before the later sections.
+-- ---------------------------------------------------------------------------
+savepoint invitation_rules;
+reset role;
+insert into auth.users (id, email, raw_user_meta_data)
+select pg_temp.cd(label), label || '@candidate-discovery.test',
+       jsonb_build_object('role', 'instructor', 'full_name', name)
+from (values ('serie_bezet', 'Serie Bezet'), ('serie_vrij', 'Serie Vrij'),
+             ('serie_afwezig', 'Serie Afwezig'), ('serie_los', 'Serie Los'),
+             ('serie_verleden', 'Serie Verleden'),
+             ('geen_toegang', 'Zonder Toegang'), ('geen_toegang_poule', 'Zonder Toegang Poule')) f(label, name);
+insert into public.instructor_profiles (user_id, years_experience, travel_distance_km)
+select pg_temp.cd(l), 3, 30 from unnest(array['serie_bezet','serie_vrij','serie_afwezig','serie_los','serie_verleden','geen_toegang','geen_toegang_poule']) l;
+insert into public.instructor_sports (user_id, sport_id)
+select pg_temp.cd(l), (select id from public.sports where slug = 'fitness')
+from unnest(array['serie_bezet','serie_vrij','serie_afwezig','serie_los','serie_verleden','geen_toegang','geen_toegang_poule']) l;
+insert into public.document_uploads (user_id, doc_type, storage_path, original_filename, status, expires_at)
+select pg_temp.cd(l), 'vog', 'tests/candidates/' || l || '.pdf', 'synthetic.pdf', 'approved', current_date + 365
+from unnest(array['serie_bezet','serie_vrij','serie_afwezig','serie_los','serie_verleden','geen_toegang','geen_toegang_poule']) l;
+update public.subscriptions set status = 'cancelled'
+where instructor_id in (pg_temp.cd('geen_toegang'), pg_temp.cd('geen_toegang_poule'));
+insert into public.organization_instructor_connections (organization_id, instructor_id, created_by)
+values (pg_temp.cd('org_a'), pg_temp.cd('geen_toegang_poule'), pg_temp.cd('owner'));
+
+-- job_series: four Wednesdays from 2030-06-05. job_later overlaps only its
+-- third lesson. job_past_series started before job_series and also covers it.
+insert into public.jobs (id, organization_id, location_id, created_by, job_type, sport_id,
+                         title, starts_on, start_time, end_time, pay_type, pay_hourly_rate_cents, status)
+select pg_temp.cd(label), pg_temp.cd(org), pg_temp.cd(loc), pg_temp.cd(creator), kind::public.job_type,
+       (select id from public.sports where slug = 'fitness'), label, day, '10:00', '11:00', 'hourly', 4500, st::public.job_status
+from (values
+  ('job_series', 'org_a', 'loc_utrecht', 'owner', 'recurring', date '2030-06-05', 'open'),
+  ('job_later', 'org_b', 'loc_b', 'owner_b', 'one_time', date '2030-06-19', 'confirmed'),
+  ('job_past_series', 'org_b', 'loc_b', 'owner_b', 'recurring', date '2030-05-29', 'confirmed'),
+  ('job_elapsed', 'org_a', 'loc_utrecht', 'owner', 'one_time', date '2020-06-03', 'open')
+) f(label, org, loc, creator, kind, day, st);
+insert into public.job_recurrence_rules (job_id, interval_weeks, occurrence_count)
+values (pg_temp.cd('job_series'), 1, 4), (pg_temp.cd('job_past_series'), 1, 3);
+insert into public.job_applications (id, job_id, instructor_id, status)
+values (pg_temp.cd('app_later'), pg_temp.cd('job_later'), pg_temp.cd('serie_bezet'), 'accepted'),
+       (pg_temp.cd('app_past'), pg_temp.cd('job_past_series'), pg_temp.cd('serie_verleden'), 'accepted');
+insert into public.job_confirmations (job_id, application_id, instructor_id, organization_agreed_at,
+                                      instructor_agreed_at, confirmed_at)
+values (pg_temp.cd('job_later'), pg_temp.cd('app_later'), pg_temp.cd('serie_bezet'), now(), now(), now()),
+       (pg_temp.cd('job_past_series'), pg_temp.cd('app_past'), pg_temp.cd('serie_verleden'), now(), now(), now());
+insert into public.availability_rules (user_id, weekday, start_time, end_time)
+select pg_temp.cd(l), 3, '08:00', '12:00' from unnest(array['serie_bezet','serie_vrij','serie_afwezig','serie_verleden']) l;
+insert into public.availability_exceptions (user_id, on_date, is_available, note)
+values (pg_temp.cd('serie_afwezig'), date '2030-06-26', false, 'privé'),
+       (pg_temp.cd('serie_los'), date '2030-06-05', true, '');
+
+do $$
+declare
+  v_series uuid := pg_temp.cd('job_series');
+  r record;
+  v_refused boolean;
+begin
+  for r in select * from (values
+      ('Serie Vrij', 'available', true),        -- weekly rule covers every lesson
+      ('Serie Bezet', 'unavailable', false),    -- booked during the third lesson
+      ('Serie Verleden', 'unavailable', false), -- booked by an older running series
+      ('Serie Afwezig', 'unavailable', true),   -- absent for the last lesson
+      ('Serie Los', 'unknown', true)            -- only the first lesson is known
+    ) f(name, availability, invitable)
+  loop
+    perform pg_temp.check(
+      (select s.availability from public.search_organization_candidates(
+         pg_temp.cd('org_a'), p_job => v_series, p_query => r.name) s) = r.availability,
+      'series availability of ' || r.name);
+    perform pg_temp.check(
+      (select s.can_invite from public.search_organization_candidates(
+         pg_temp.cd('org_a'), p_job => v_series, p_query => r.name) s) = r.invitable,
+      'series invitation of ' || r.name);
+  end loop;
+
+  -- Access: hidden without a relation, visible but not invitable in the pool.
+  perform pg_temp.check(
+    (select array_agg(s.full_name || ':' || s.can_invite) from public.search_organization_candidates(
+       pg_temp.cd('org_a'), p_query => 'Zonder Toegang') s) = array['Zonder Toegang Poule:false'],
+    'instructors without access');
+
+  -- A finished job matches nobody, is never the action job, and invites nobody.
+  perform pg_temp.check(not exists (
+    select 1 from public.search_organization_candidates(pg_temp.cd('org_a'), p_job => pg_temp.cd('job_elapsed')) s
+    where s.can_invite or s.match_job_id is not null or s.availability is not null), 'finished job accepts candidates');
+  perform pg_temp.check(not exists (
+    select 1 from public.search_organization_candidates(pg_temp.cd('org_a'), p_limit => 50) s
+    where s.match_job_id = pg_temp.cd('job_elapsed')), 'finished job used as best match');
+
+  -- Parity: the invitation suggestions on the job page say the same.
+  for r in select x.user_id, x.available from jsonb_to_recordset(public.job_suggestions(v_series))
+             as x(user_id uuid, available boolean)
+  loop
+    perform pg_temp.check(
+      (select s.can_invite and s.availability = case r.available when true then 'available' when false then 'unavailable' else 'unknown' end
+       from (select full_name from public.profiles where id = r.user_id) p,
+            lateral public.search_organization_candidates(pg_temp.cd('org_a'), p_job => v_series, p_query => p.full_name) s
+       where s.user_id = r.user_id),
+      'availability differs from job_suggestions for ' || r.user_id);
+  end loop;
+
+  -- Parity: the flag agrees with what invite_instructor really does.
+  for r in select s.user_id, s.full_name, s.can_invite
+           from public.search_organization_candidates(pg_temp.cd('org_a'), p_job => v_series, p_query => 'e', p_limit => 50) s
+           where s.full_name !~ '^Bulk'
+  loop
+    v_refused := false;
+    begin
+      perform public.invite_instructor(v_series, r.user_id, '');
+    exception when others then
+      v_refused := true;
+    end;
+    perform pg_temp.check(r.can_invite = not v_refused, 'can_invite differs from invite_instructor for ' || r.full_name);
+  end loop;
+end $$;
+rollback to savepoint invitation_rules;
+set role authenticated;
+
+-- ---------------------------------------------------------------------------
 -- Statistics parity with instructor_public_stats
 -- ---------------------------------------------------------------------------
 do $$

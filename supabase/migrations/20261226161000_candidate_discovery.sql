@@ -21,7 +21,7 @@ create index if not exists availability_rules_user_idx
 -- audience of get_instructor_candidate_profile and has_valid_vog).
 --
 -- Candidate set: instructors in the caller's scope that either have a valid
--- VOG (they can be invited) or already relate to this organization (pool,
+-- VOG and active access (they can be invited) or already relate to this organization (pool,
 -- earlier collaboration, pending application or invitation). Each instructor
 -- is returned at most once.
 --
@@ -34,16 +34,24 @@ create index if not exists availability_rules_user_idx
 -- parts mirror existing definitions and are covered by parity tests in
 -- supabase/tests/candidate_discovery_test.sql:
 --   * VOG validity        = private.has_valid_vog
---   * schedule conflicts  = public.instructor_has_schedule_conflict
+--   * account access      = public.instructor_has_access
+--   * schedule conflicts  = public.instructor_has_schedule_conflict, for
+--                           every remaining lesson of a recurring job
 --   * statistics          = public.instructor_public_stats
 -- The match score is the formula the page computed before, unchanged.
 --
--- Availability for a job uses existing data only:
---   unavailable  "not available" exception on the job date, a confirmed
---                overlapping job (selection refuses those as well), or weekly
---                rules exist and none covers the job time
---   available    "available" exception, or a covering weekly rule
---   unknown      no exception and no weekly rules
+-- Availability for a job uses existing data only and looks at every remaining
+-- lesson, like private.job_suggestions:
+--   unavailable  a "not available" exception on one of the dates, a confirmed
+--                overlapping booking (selection refuses those as well), or
+--                weekly rules exist and do not cover the job time
+--   available    every date has an "available" exception or a covering rule
+--   unknown      otherwise (no weekly rules)
+-- Jobs whose last lesson has ended take no part in matching.
+--
+-- can_invite is one combined flag for the action job: valid VOG, access, no
+-- conflicting booking and a remaining lesson. It gives no reason on purpose,
+-- so subscriptions and bookings elsewhere are not disclosed separately.
 -- ---------------------------------------------------------------------------
 create function public.search_organization_candidates(
   p_organization uuid,
@@ -87,6 +95,7 @@ returns table (
   match_job_id uuid,
   match_score integer,
   availability text,
+  can_invite boolean,
   distance_km numeric,
   total_count bigint,
   page_offset integer
@@ -95,6 +104,8 @@ language plpgsql
 stable
 security definer
 set search_path = ''
+set jit = off
+set enable_nestloop = off
 as $$
 #variable_conflict use_column
 declare
@@ -171,7 +182,8 @@ begin
   v_demo_session := public.current_demo_session_id();
 
   -- CTEs are MATERIALIZED on purpose: each is evaluated exactly once, also
-  -- when row estimates are poor, so no step is repeated inside a nested loop.
+  -- when row estimates are poor. The planner has no statistics on them, so
+  -- nested loops are discouraged (function setting) in favour of hash joins.
   return query
   with
   org_locations as materialized (
@@ -192,7 +204,7 @@ begin
         else true
       end
   ),
-  target_jobs as materialized (
+  open_jobs as materialized (
     select j.id, j.sport_id, j.lesson_type_id, j.starts_on, j.start_time, j.end_time,
            extract(dow from j.starts_on)::smallint as weekday,
            ol.lat, ol.lng,
@@ -207,6 +219,19 @@ begin
       and j.status = 'open'
       and (p_job is null or j.id = p_job)
       and (p_location is null or j.location_id = p_location)
+  ),
+  -- Every remaining lesson; a series always keeps the weekday of starts_on.
+  target_dates as materialized (
+    select oj.id as job_id, d.on_date
+    from open_jobs oj
+    cross join lateral private.remaining_dates(oj.id, oj.end_time) d
+  ),
+  target_jobs as materialized (
+    select oj.*, td.dates
+    from open_jobs oj
+    join (
+      select t.job_id, array_agg(t.on_date) as dates from target_dates t group by t.job_id
+    ) td on td.job_id = oj.id
   ),
   scoped_org_jobs as materialized (
     select j.id, j.status
@@ -252,6 +277,12 @@ begin
     where d.doc_type = 'vog'
       and d.status = 'approved'
       and (d.expires_at is null or d.expires_at >= v_today)
+  ),
+  -- Mirrors public.instructor_has_access.
+  access_users as materialized (
+    select s.instructor_id as uid
+    from public.subscriptions s
+    where s.instructor_id is not null and public.subscription_grants_access(s)
   ),
   -- Mirrors public.instructor_public_stats.
   confirmed_jobs as materialized (
@@ -321,6 +352,7 @@ begin
            ip.work_experience,
            ip.hourly_rate_cents,
            (vog.uid is not null) as vog,
+           (vog.uid is not null and access.uid is not null) as may_accept,
            (pool.uid is not null) as is_pool,
            (worked.uid is not null) as is_worked,
            pa.job_id as pending_job,
@@ -346,6 +378,7 @@ begin
     join public.instructor_profiles ip on ip.user_id = p.id
     left join public.cities city on city.id = p.city_id
     left join vog_users vog on vog.uid = p.id
+    left join access_users access on access.uid = p.id
     left join pool on pool.uid = p.id
     left join worked on worked.uid = p.id
     left join pending_applications pa on pa.uid = p.id
@@ -364,32 +397,47 @@ begin
   universe as materialized (
     select b.*
     from base b
-    where b.vog or b.is_pool or b.is_worked or b.pending_job is not null or b.is_invited
+    where b.may_accept or b.is_pool or b.is_worked or b.pending_job is not null or b.is_invited
   ),
   -- Mirrors public.instructor_has_schedule_conflict(user, job, start, end)
-  -- for every open target job.
+  -- for every open target job, including every lesson of recurring bookings.
+  bookings as materialized (
+    select jc.instructor_id as uid, j.id as job_id, j.starts_on, j.start_time, j.end_time
+    from public.job_confirmations jc
+    join public.jobs j on j.id = jc.job_id and j.status = 'confirmed'
+    where jc.confirmed_at is not null
+    union all
+    select sc.instructor_id, j.id, j.starts_on, seg.start_time, seg.end_time
+    from public.job_segment_confirmations sc
+    join public.job_segments seg on seg.id = sc.segment_id
+    join public.jobs j on j.id = sc.job_id and j.status in ('open', 'confirmed', 'closed')
+    where sc.confirmed_at is not null and sc.cancelled_at is null
+  ),
+  booked_dates as materialized (
+    select b.job_id, array_agg(d.on_date) as dates
+    from (
+      select distinct job_id from bookings
+      where starts_on <= (select max(on_date) from target_dates)
+    ) b
+    cross join lateral private.job_dates(b.job_id) d
+    group by b.job_id
+  ),
   busy as materialized (
-    select jc.instructor_id as uid, tj.id as job_id
+    select distinct b.uid, tj.id as job_id
     from target_jobs tj
-    join public.jobs other
-      on other.starts_on = tj.starts_on
-     and other.id <> tj.id
-     and other.status = 'confirmed'
-     and other.start_time < tj.end_time
-     and other.end_time > tj.start_time
-    join public.job_confirmations jc
-      on jc.job_id = other.id and jc.confirmed_at is not null
-    union
-    select sc.instructor_id, tj.id
-    from target_jobs tj
-    join public.job_segment_confirmations sc
-      on sc.job_id <> tj.id and sc.confirmed_at is not null and sc.cancelled_at is null
-    join public.job_segments seg
-      on seg.id = sc.segment_id
-     and seg.start_time < tj.end_time
-     and seg.end_time > tj.start_time
-    join public.jobs other
-      on other.id = sc.job_id and other.starts_on = tj.starts_on
+    join bookings b
+      on b.job_id <> tj.id
+     and b.start_time < tj.end_time
+     and b.end_time > tj.start_time
+    join booked_dates bd on bd.job_id = b.job_id and bd.dates && tj.dates
+  ),
+  exceptions as materialized (
+    select e.user_id as uid, td.job_id,
+           bool_or(not e.is_available) as absent,
+           count(*) filter (where e.is_available) as present
+    from target_dates td
+    join public.availability_exceptions e on e.on_date = td.on_date
+    group by e.user_id, td.job_id
   ),
   -- Every candidate against every open target job.
   job_fit as materialized (
@@ -410,9 +458,9 @@ begin
              else round(public.distance_km(u.lat, u.lng, tj.lat, tj.lng)::numeric, 1)
            end as km,
            case
-             when e.is_available is false then 'unavailable'
+             when e.absent then 'unavailable'
              when b.uid is not null then 'unavailable'
-             when e.is_available is true then 'available'
+             when e.present = cardinality(tj.dates) then 'available'
              when u.has_rules and exists (
                select 1 from public.availability_rules r
                where r.user_id = u.uid
@@ -422,11 +470,11 @@ begin
              ) then 'available'
              when u.has_rules then 'unavailable'
              else 'unknown'
-           end as availability
+           end as availability,
+           (u.may_accept and b.uid is null) as invitable
     from universe u
     cross join target_jobs tj
-    left join public.availability_exceptions e
-      on e.user_id = u.uid and e.on_date = tj.starts_on
+    left join exceptions e on e.uid = u.uid and e.job_id = tj.id
     left join busy b on b.uid = u.uid and b.job_id = tj.id
   ),
   -- Pre-existing hard criteria (sport, lesson type when the instructor lists
@@ -435,7 +483,7 @@ begin
   -- availability score neutrally; instructors without reviews get a fixed
   -- neutral review component instead of zero.
   best as materialized (
-    select distinct on (f.uid) f.uid, f.job_id, f.availability,
+    select distinct on (f.uid) f.uid, f.job_id, f.availability, f.invitable,
            round(
              25
              + case when f.has_lesson then 15 else 8 end
@@ -469,6 +517,8 @@ begin
            best.score as best_score,
            case when p_job is not null then selected.availability
                 else best.availability end as availability_status,
+           coalesce(case when p_job is not null then selected.invitable
+                         else best.invitable end, false) as invitable,
            coalesce(p_job, best.job_id) as action_job
     from universe u
     left join lateral (
@@ -538,17 +588,21 @@ begin
          pg.rating, pg.reviews::bigint, pg.completed::bigint, pg.reliability,
          pg.is_pool, pg.is_worked, pg.pending_job, pg.is_invited,
          pg.action_job,
-         exists (
-           select 1 from public.job_applications a
-           where a.job_id = pg.action_job and a.instructor_id = pg.uid
-         ),
-         exists (
-           select 1 from public.job_invitations i
-           where i.job_id = pg.action_job and i.instructor_id = pg.uid
-         ),
-         pg.best_job, pg.best_score, pg.availability_status, pg.distance,
+         own.applied, own.invited,
+         pg.best_job, pg.best_score, pg.availability_status,
+         pg.invitable and not own.applied and not own.invited, pg.distance,
          pg.total::bigint, pg.effective_offset
   from paged pg
+  cross join lateral (
+    select exists (
+             select 1 from public.job_applications a
+             where a.job_id = pg.action_job and a.instructor_id = pg.uid
+           ) as applied,
+           exists (
+             select 1 from public.job_invitations i
+             where i.job_id = pg.action_job and i.instructor_id = pg.uid
+           ) as invited
+  ) own
   where pg.rank_position > pg.effective_offset
     and pg.rank_position <= pg.effective_offset + v_limit
   order by pg.rank_position;
