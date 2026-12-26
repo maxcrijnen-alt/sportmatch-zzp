@@ -139,10 +139,11 @@ export function CandidateCard({
   return (
     <article
       aria-labelledby={headingId}
-      className="grid gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto] lg:items-start lg:gap-6"
+      className="group/card grid gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto] lg:items-start lg:gap-6"
       data-testid="candidate-card"
     >
-      {/* Identiteit en reputatie */}
+      {/* Identiteit en reputatie. De rand volgt de knop, ook als de kaart na
+          verbinden naar een andere pagina hoort en alleen nog blijft staan. */}
       <div className="flex min-w-0 items-start gap-3">
         <Link
           aria-hidden="true"
@@ -151,16 +152,17 @@ export function CandidateCard({
           tabIndex={-1}
         >
           <Avatar
-            className={candidate.isConnected ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : undefined}
+            className="ring-primary ring-offset-card group-has-data-connected/card:ring-2 group-has-data-connected/card:ring-offset-2"
             name={candidate.name}
             size="md"
             src={candidate.avatarUrl}
           />
-          {candidate.isConnected ? (
-            <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card">
-              <UserCheck aria-hidden="true" className="h-2.5 w-2.5" />
-            </span>
-          ) : null}
+          <span
+            className="absolute -bottom-1 -right-1 hidden h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card group-has-data-connected/card:flex"
+            data-testid="connected-mark"
+          >
+            <UserCheck aria-hidden="true" className="h-2.5 w-2.5" />
+          </span>
         </Link>
         <div className="min-w-0 space-y-1">
           <h3 className="truncate text-sm font-semibold" id={headingId}>

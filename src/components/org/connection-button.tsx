@@ -1,12 +1,18 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { BookmarkCheck, BookmarkPlus, UserCheck, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   changeInstructorConnectionAction,
   type ConnectionActionState,
 } from "@/lib/org/connections";
+import { cn } from "@/lib/utils";
+
+const buttonClass = "flex-1 aria-disabled:cursor-default aria-disabled:opacity-60";
+
+/** Zo lang blijven de knoppen stil nadat ze onder je vinger zijn gewisseld. */
+const REST_AFTER_CHANGE_MS = 1000;
 
 /**
  * Eén knop om te verbinden; wie verbonden is, kan daarna in de poule. Beide
@@ -35,9 +41,14 @@ export function ConnectionButton({
   // Zonder `key` op de knop blijft ook de toetsenbordfocus staan.
   const [handled, setHandled] = useState({ state, initialConnected, initialInPool });
   const [current, setCurrent] = useState({ connected: initialConnected, inPool: initialInPool });
+  const [submitted, setSubmitted] = useState<string | null>(null);
+  const [resting, setResting] = useState(false);
   if (handled.state !== state) {
     setHandled({ state, initialConnected, initialInPool });
-    if (!state.error) setCurrent({ connected: state.connected, inPool: state.inPool });
+    if (!state.error) {
+      setCurrent({ connected: state.connected, inPool: state.inPool });
+      setResting(true);
+    }
   } else if (
     handled.initialConnected !== initialConnected ||
     handled.initialInPool !== initialInPool
@@ -46,21 +57,47 @@ export function ConnectionButton({
     setCurrent({ connected: initialConnected, inPool: initialInPool });
   }
 
+  useEffect(() => {
+    if (!resting) return;
+    const timer = setTimeout(() => setResting(false), REST_AFTER_CHANGE_MS);
+    return () => clearTimeout(timer);
+  }, [resting]);
+
   const { connected, inPool } = current;
+  // `aria-disabled` in plaats van `disabled`: zo blijft de focus op de knop.
+  const blocked = isPending || resting;
+  const saving = isPending ? submitted : null;
+  const connectAction = connected ? "disconnect" : "connect";
+  const poolAction = inPool ? "unpool" : "pool";
   const connectLabel = connected ? "Connectie verwijderen" : "Connectie maken";
   const poolLabel = inPool ? "Verwijderen uit poule" : "Toevoegen aan poule";
 
   return (
-    <form action={formAction} aria-busy={isPending} className="flex flex-wrap items-center gap-2">
+    <form
+      action={formAction}
+      aria-busy={isPending}
+      data-connected={connected || undefined}
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        // Een tweede tik op dezelfde plek hoort nog bij de vorige knop.
+        if (blocked) {
+          event.preventDefault();
+          return;
+        }
+        const button = (event.nativeEvent as SubmitEvent).submitter;
+        setSubmitted(button instanceof HTMLButtonElement ? button.value : null);
+      }}
+    >
       <input name="instructorId" type="hidden" value={instructorId} />
       <Button
+        aria-disabled={blocked}
         aria-label={connectLabel}
-        className={connected ? "flex-1 border border-primary/20" : "flex-1"}
+        className={cn(buttonClass, connected && "border border-primary/20")}
         name="action"
         size="sm"
         title={connectLabel}
         type="submit"
-        value={connected ? "disconnect" : "connect"}
+        value={connectAction}
         variant={connected ? "soft" : "outline"}
       >
         {connected ? (
@@ -68,17 +105,18 @@ export function ConnectionButton({
         ) : (
           <UserPlus className="h-3.5 w-3.5" />
         )}
-        {connected ? "Verbonden" : "Verbinden"}
+        {saving === connectAction ? "Opslaan…" : connected ? "Verbonden" : "Verbinden"}
       </Button>
       {connected ? (
         <Button
+          aria-disabled={blocked}
           aria-label={poolLabel}
-          className={inPool ? "flex-1 border border-primary/20" : "flex-1"}
-            name="action"
+          className={cn(buttonClass, inPool && "border border-primary/20")}
+          name="action"
           size="sm"
           title={poolLabel}
           type="submit"
-          value={inPool ? "unpool" : "pool"}
+          value={poolAction}
           variant={inPool ? "soft" : "outline"}
         >
           {inPool ? (
@@ -86,7 +124,7 @@ export function ConnectionButton({
           ) : (
             <BookmarkPlus className="h-3.5 w-3.5" />
           )}
-          {inPool ? "In poule" : "Naar poule"}
+          {saving === poolAction ? "Opslaan…" : inPool ? "In poule" : "Naar poule"}
         </Button>
       ) : null}
       {state.error ? (

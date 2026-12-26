@@ -89,3 +89,49 @@ test("alleen de poule telt mee bij uitnodigen voor een opdracht", async ({ page 
   await invitePool.click();
   await expect(page.getByRole("note")).toContainText("1 instructeur uit te nodigen");
 });
+
+test("een tweede tik op dezelfde plek draait niets terug en zet niemand in de poule", async ({
+  page,
+}, testInfo) => {
+  await startDemo(page);
+  const cards = page.locator("#zoeken").getByTestId("candidate-card");
+  const tap = (x: number, y: number) =>
+    testInfo.project.name === "mobile" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+
+  for (const delay of [80, 250, 500, 800]) {
+    await page.goto("/organisatie/kandidaten");
+    const card = cards.first();
+    const connect = card.getByRole("button", { name: "Connectie maken" });
+    await connect.scrollIntoViewIfNeeded();
+    const box = (await connect.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await tap(x, y);
+    await page.waitForTimeout(delay);
+    await tap(x, y);
+
+    // Een korte rust; daarna werken beide knoppen gewoon.
+    const pool = card.getByRole("button", { name: "Toevoegen aan poule" });
+    await expect(pool, `tweede tik na ${delay} ms`).toBeEnabled();
+    await page.reload();
+    await expect(pool, `opgeslagen na ${delay} ms`).toBeVisible();
+    await card.getByRole("button", { name: "Connectie verwijderen" }).click();
+    await expect(connect).toBeEnabled();
+  }
+});
+
+test("tijdens het opslaan is zichtbaar dat er iets gebeurt", async ({ page }) => {
+  await startDemo(page);
+  await page.goto("/organisatie/kandidaten");
+  const card = page.locator("#zoeken").getByTestId("candidate-card").first();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/organisatie/kandidaten*", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await card.getByRole("button", { name: "Connectie maken" }).click();
+  await expect(card.getByText("Opslaan…")).toBeVisible();
+  release();
+  await expect(card.getByText("Verbonden", { exact: true })).toBeVisible();
+  await expect(card.getByText("Opslaan…")).toHaveCount(0);
+});

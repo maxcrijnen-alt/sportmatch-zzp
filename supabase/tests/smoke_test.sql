@@ -608,7 +608,8 @@ end $$;
 
 -- ===== Annuleringsregeling: percentage bij korte termijn =====
 reset role;
--- zet een bevestigde opdracht neer die over 1 uur begint
+-- zet een bevestigde opdracht neer die over 1 uur begint; ook rond middernacht
+-- geldig: datum van het begin, en een einde uiterlijk om 24:00
 insert into public.jobs
   (id, organization_id, location_id, created_by, job_type, sport_id, title,
    starts_on, start_time, end_time, pay_type, pay_amount_cents, status)
@@ -617,9 +618,11 @@ values
    '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002',
    'one_time', (select id from public.sports where slug = 'fitness'),
    'Les over een uur',
-   (now() at time zone 'Europe/Amsterdam')::date,
+   ((now() at time zone 'Europe/Amsterdam') + interval '1 hour')::date,
    ((now() at time zone 'Europe/Amsterdam') + interval '1 hour')::time,
-   ((now() at time zone 'Europe/Amsterdam') + interval '2 hours')::time,
+   case when extract(hour from (now() at time zone 'Europe/Amsterdam') + interval '1 hour') = 23
+        then time '24:00'
+        else ((now() at time zone 'Europe/Amsterdam') + interval '2 hours')::time end,
    'fixed', 6000, 'confirmed');
 
 insert into public.job_confirmations
