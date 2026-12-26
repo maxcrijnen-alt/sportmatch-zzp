@@ -166,6 +166,7 @@ export interface OrganizationInstructorConnection {
   instructor_id: string;
   created_by: string;
   created_at: string;
+  in_pool: boolean;
 }
 
 export interface Job {

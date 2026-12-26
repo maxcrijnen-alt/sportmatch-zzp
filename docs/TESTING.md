@@ -74,6 +74,8 @@ zonder ingeschakelde demo-E2E.
 | Kandidatenzoektocht: volledige set (>100 sportkoppelingen), totalen, paginering zonder duplicaten, filters, sorteringen met onbekend achteraan, beschikbaarheidsstatussen, autorisatie, demo-isolatie, privacy en pariteit met VOG/toegang/conflict/statistieken, `job_suggestions` en `invite_instructor`, ook voor reeksen en afgelopen opdrachten | `supabase/tests/candidate_discovery_test.sql` |
 | Kandidatenoverzicht: zoeken, filters, sorteren, pagineren, ongeldige parameters, uitnodigen, terugnavigeren | `candidate-discovery.spec.ts` (desktop/mobiel, lokale Supabase), `candidate-filters.spec.ts` |
 | Publieke pagina's op desktop/mobiel en Amsterdamse tijd | `public.spec.ts`, `timezone.spec.ts` |
+| Verbinden met één knop, volgorde, naar en uit de poule, alleen de poule krijgt een uitnodiging, onzichtbaar voor de instructeur | `connections.spec.ts` (desktop/mobiel, lokale Supabase) |
+| Connectie en poule: herhaalbare acties, oude RPC, afscherming per sportschool, instructeur en demo | `supabase/tests/connections_and_pool_test.sql` |
 | Gedeelde opdrachtstatus, dekking per les, herhalingsurgentie en onderhandelen | `job-workflow.spec.ts` |
 | Geen geneste interactieve navigatie, één tabstop en Enter | `link-semantics.spec.ts` (desktop/mobiel) |
 | Lijst/week met aanmeldknop, eigen status op elke pagina, reviewfilters, korte bio en geen horizontale scroll | `overview.spec.ts` (desktop/mobiel, lokale Supabase) |

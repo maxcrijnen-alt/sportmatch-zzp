@@ -161,14 +161,13 @@ test("sportschool kan een instructeur in de private poule bewaren en verwijderen
   // The pool is a relation filter on the single candidate list.
   const results = page.locator("#zoeken");
   const card = results.getByTestId("candidate-card").filter({
-    has: page.getByRole("button", { name: "Toevoegen aan poule" }),
+    has: page.getByRole("button", { name: "Connectie maken" }),
   }).first();
   const name = await card.getByRole("heading", { level: 3 }).innerText();
-  await card.getByRole("button", { name: "Toevoegen aan poule" }).click();
-  await expect(
-    results.getByTestId("candidate-card").filter({ hasText: name })
-      .getByRole("button", { name: "Verwijderen uit poule" }),
-  ).toBeVisible();
+  const saved = results.getByTestId("candidate-card").filter({ hasText: name });
+  await saved.getByRole("button", { name: "Connectie maken" }).click();
+  await saved.getByRole("button", { name: "Toevoegen aan poule" }).click();
+  await expect(saved.getByRole("button", { name: "Verwijderen uit poule" })).toBeVisible();
 
   await results.getByRole("link", { name: "Mijn poule", exact: true }).click();
   await page.waitForURL(/relatie=poule/);
@@ -187,6 +186,7 @@ test("sportschool bevestigt voordat de private poule bulk wordt uitgenodigd", as
   await page.goto("/organisatie/kandidaten");
 
   const results = page.locator("#zoeken");
+  await results.getByRole("button", { name: "Connectie maken" }).first().click();
   await results.getByRole("button", { name: "Toevoegen aan poule" }).first().click();
   // Wait for the saved state before leaving the page.
   await expect(

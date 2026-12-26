@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-  BookmarkCheck,
   Briefcase,
   CalendarCheck,
   CalendarClock,
@@ -12,6 +11,7 @@ import {
   MapPin,
   ShieldCheck,
   Sparkles,
+  UserCheck,
 } from "lucide-react";
 import { InviteForm } from "@/components/jobs/invite-form";
 import { ConnectionButton } from "@/components/org/connection-button";
@@ -151,14 +151,14 @@ export function CandidateCard({
           tabIndex={-1}
         >
           <Avatar
-            className={candidate.inPool ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : undefined}
+            className={candidate.isConnected ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : undefined}
             name={candidate.name}
             size="md"
             src={candidate.avatarUrl}
           />
-          {candidate.inPool ? (
+          {candidate.isConnected ? (
             <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card">
-              <BookmarkCheck aria-hidden="true" className="h-2.5 w-2.5" />
+              <UserCheck aria-hidden="true" className="h-2.5 w-2.5" />
             </span>
           ) : null}
         </Link>
@@ -225,12 +225,6 @@ export function CandidateCard({
           ) : (
             <Badge variant="muted">Geen geldige VOG</Badge>
           )}
-          {candidate.inPool ? (
-            <Badge variant="default">
-              <BookmarkCheck aria-hidden="true" className="h-3 w-3" />
-              In poule
-            </Badge>
-          ) : null}
           {candidate.workedBefore ? (
             <Badge variant="outline">
               <History aria-hidden="true" className="h-3 w-3" />
@@ -295,7 +289,7 @@ export function CandidateCard({
       </div>
 
       {/* Acties */}
-      <div className="flex flex-wrap items-center gap-2 lg:max-w-56 lg:flex-col lg:items-stretch">
+      <div className="flex flex-wrap items-center gap-2 lg:max-w-60 lg:flex-col lg:items-stretch">
         <Link className={buttonVariants({ size: "sm", variant: "outline" })} href={profileHref}>
           Profiel bekijken
         </Link>
@@ -305,9 +299,9 @@ export function CandidateCard({
           </div>
         ) : null}
         <ConnectionButton
-          initialConnected={candidate.inPool}
+          initialConnected={candidate.isConnected}
+          initialInPool={candidate.inPool}
           instructorId={candidate.id}
-          key={`${candidate.id}-${candidate.inPool}`}
         />
       </div>
     </article>

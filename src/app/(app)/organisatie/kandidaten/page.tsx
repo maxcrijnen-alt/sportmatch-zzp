@@ -6,6 +6,7 @@ import { Gauge, Inbox, SearchX, Users } from "lucide-react";
 import { CandidateCard } from "@/components/candidates/candidate-card";
 import { CandidateFilters } from "@/components/candidates/candidate-filters";
 import { CandidatePagination } from "@/components/candidates/candidate-pagination";
+import { SteadyList } from "@/components/candidates/steady-list";
 import { ConnectionButton } from "@/components/org/connection-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
@@ -344,7 +345,7 @@ export default async function KandidatenPage({
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <Avatar
-                      className={summary?.inPool ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : undefined}
+                      className={summary?.isConnected ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : undefined}
                       name={name}
                       size="md"
                       src={summary?.avatarUrl ?? fallback?.avatar}
@@ -397,9 +398,9 @@ export default async function KandidatenPage({
                       Reactie bekijken
                     </Link>
                     <ConnectionButton
-                      initialConnected={summary?.inPool ?? false}
+                      initialConnected={summary?.isConnected ?? false}
+                      initialInPool={summary?.inPool ?? false}
                       instructorId={application.instructor_id}
-                      key={`${application.id}-${summary?.inPool ?? false}`}
                     />
                   </div>
                 </div>
@@ -550,7 +551,7 @@ export default async function KandidatenPage({
             }
             className="py-10"
             description={
-              filters.relation === "poule"
+              filters.relation === "poule" || filters.relation === "connecties"
                 ? "Nog geen instructeurs opgeslagen."
                 : filterCount > 0
                   ? "Probeer minder of andere filters."
@@ -562,19 +563,24 @@ export default async function KandidatenPage({
         ) : (
           <>
             <PanelList className="border-t border-border">
-              {result.candidates.map((candidate) => (
-                <CandidateCard
-                  candidate={candidate}
-                  jobTitles={jobTitles}
-                  key={candidate.id}
-                  lessonTypeNames={lessonTypeNames}
-                  profileHref={profileHref(candidate.id)}
-                  relevantLessonTypes={relevantLessonTypes}
-                  relevantSports={relevantSports}
-                  selectedJobId={selectedJobId}
-                  sportNames={sportNames}
-                />
-              ))}
+              <SteadyList
+                items={result.candidates.map((candidate) => ({
+                  id: candidate.id,
+                  node: (
+                    <CandidateCard
+                      candidate={candidate}
+                      jobTitles={jobTitles}
+                      lessonTypeNames={lessonTypeNames}
+                      profileHref={profileHref(candidate.id)}
+                      relevantLessonTypes={relevantLessonTypes}
+                      relevantSports={relevantSports}
+                      selectedJobId={selectedJobId}
+                      sportNames={sportNames}
+                    />
+                  ),
+                }))}
+                key={currentListQuery}
+              />
             </PanelList>
             <CandidatePagination
               hrefForPage={(page) => listHref({ page })}

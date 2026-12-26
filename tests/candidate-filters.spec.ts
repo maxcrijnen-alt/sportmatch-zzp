@@ -76,6 +76,13 @@ test("geldige filters worden gelezen en zonder standaardwaarden teruggeschreven"
     p_limit: 20,
     p_offset: 40,
   });
+
+  const connections = parseCandidateFilters({ relatie: "connecties" }, { hasJob: false });
+  expect(connections.ignored).toEqual([]);
+  expect(
+    candidateSearchRpcArgs(connections.filters, { organizationId: ORG, locationId: null, jobId: null })
+      .p_relation,
+  ).toBe("connected");
 });
 
 test("ongeldige en gemanipuleerde parameters worden genegeerd en gemeld", () => {

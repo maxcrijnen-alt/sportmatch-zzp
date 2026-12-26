@@ -503,7 +503,7 @@ test("kandidaten zoeken, filteren, sorteren, pagineren en uitnodigen over de vol
       await expect(row.getByText("5,0", { exact: true })).toBeVisible();
       await expect(row.getByText("(1)", { exact: true })).toBeVisible();
       await expect(row.getByText("100%", { exact: true })).toBeVisible();
-      await expect(row.getByRole("button", { name: "Toevoegen aan poule" })).toBeVisible();
+      await expect(row.getByRole("button", { name: "Connectie maken" })).toBeVisible();
     }
     // Second-to-last page: the pool member is shown as in the pool, others not;
     // no reviews means "Eerste klus" and "Nieuw", never 0.
