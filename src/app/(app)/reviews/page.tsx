@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Star } from "lucide-react";
 import { PendingReviews } from "@/components/reviews/pending-reviews";
+import { ReviewFilters } from "@/components/reviews/review-filters";
 import { ReviewItem } from "@/components/reviews/review-item";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -16,6 +17,7 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { TabLinks } from "@/components/ui/tabs";
 import { getSessionProfile } from "@/lib/auth/session";
 import { formatDate } from "@/lib/labels";
+import { filterAndSortReviews, parseReviewFilters } from "@/lib/reviews/filter";
 import { createClient } from "@/lib/supabase/server";
 import type { InstructorPublicStats, Review } from "@/types/database";
 
@@ -26,12 +28,13 @@ export const metadata: Metadata = {
 export default async function ReviewsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; stars?: string; sort?: string }>;
 }) {
   const profile = await getSessionProfile();
   const supabase = await createClient();
   const params = await searchParams;
   const activeView = params.view === "given" ? "given" : "received";
+  const { stars, sort } = parseReviewFilters(params);
 
   if (!profile || !supabase) {
     redirect("/login");
@@ -99,7 +102,8 @@ export default async function ReviewsPage({
     job: { id: string; title: string; starts_on: string } | null;
   }[];
 
-  const visibleReviews = activeView === "received" ? received : given;
+  const viewReviews = activeView === "received" ? received : given;
+  const visibleReviews = filterAndSortReviews(viewReviews, stars, sort);
 
   return (
     <Page width="narrow">
@@ -107,7 +111,7 @@ export default async function ReviewsPage({
 
       {pendingReviews.length > 0 ? (
         <PendingReviews
-          description="Rond deze beoordeling af om weer op nieuwe opdrachten te reageren."
+          description="Nodig om weer te kunnen reageren."
           items={pendingReviews.map((item) => ({
             id: item.job_id,
             title: item.job?.title ?? "Opdracht",
@@ -119,12 +123,17 @@ export default async function ReviewsPage({
       {stats ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatTile
+            href="/reviews?view=received"
             icon={Star}
             label="Gemiddelde score"
             tone="warning"
-            value={stats.avg_rating ?? "—"}
+            value={stats.avg_rating?.toLocaleString("nl-NL", { minimumFractionDigits: 1 }) ?? "—"}
           />
-          <StatTile label="Beoordelingen" value={stats.review_count} />
+          <StatTile
+            href="/reviews?view=received"
+            label="Beoordelingen"
+            value={stats.review_count}
+          />
           <StatTile label="Afgeronde opdrachten" value={stats.completed_count} />
           <StatTile
             label="Betrouwbaarheid"
@@ -164,11 +173,23 @@ export default async function ReviewsPage({
               : "Gegeven beoordelingen"
           }
         />
+        {viewReviews.length > 1 ? (
+          <div className="border-b border-border bg-subtle px-4 py-3 sm:px-5">
+            <ReviewFilters
+              basePath="/reviews"
+              params={{ view: activeView }}
+              sort={sort}
+              stars={stars}
+            />
+          </div>
+        ) : null}
         {visibleReviews.length === 0 ? (
           <PanelEmpty>
-            {activeView === "received"
-              ? "Nog geen ontvangen beoordelingen."
-              : "Nog geen beoordelingen gegeven."}
+            {viewReviews.length > 0
+              ? "Geen beoordelingen met dit filter."
+              : activeView === "received"
+                ? "Nog geen ontvangen beoordelingen."
+                : "Nog geen beoordelingen gegeven."}
           </PanelEmpty>
         ) : (
           <PanelList>

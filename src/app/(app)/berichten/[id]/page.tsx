@@ -224,7 +224,7 @@ export default async function ChatDetailPage({
       />
 
       <p className="text-center text-xs text-muted-foreground">
-        Contactgegevens worden automatisch gedeeld zodra de opdracht definitief is.
+        Contactgegevens delen we na bevestiging.
       </p>
     </div>
   );

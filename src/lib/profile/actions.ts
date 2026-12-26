@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSessionProfile } from "@/lib/auth/session";
 import { saveInstructorProfile } from "@/lib/profile/save-instructor-profile";
+import { BIO_MAX_LENGTH } from "@/lib/profile/bio";
 import {
   CUSTOM_CITY_MAX_LENGTH,
   CUSTOM_CITY_OPTION_VALUE,
@@ -86,6 +87,11 @@ export async function updateProfileAction(
 
 const instructorDetailsSchema = z.object({
   yearsExperience: z.coerce.number().int().min(0).max(60),
+  bio: z
+    .string()
+    .trim()
+    .max(BIO_MAX_LENGTH, `Houd je bio onder de ${BIO_MAX_LENGTH} tekens.`)
+    .default(""),
   workExperience: z.string().max(2000).default(""),
   hourlyRateEuro: z.coerce.number().min(1).max(500),
   travelDistanceKm: z.coerce.number().int().min(1).max(250),
@@ -111,6 +117,7 @@ export async function updateInstructorDetailsAction(
 
   const parsed = instructorDetailsSchema.safeParse({
     yearsExperience: formData.get("yearsExperience"),
+    bio: String(formData.get("bio") ?? "").replace(/\r\n/g, "\n"),
     workExperience: formData.get("workExperience") ?? "",
     hourlyRateEuro: formData.get("hourlyRateEuro"),
     travelDistanceKm: formData.get("travelDistanceKm"),
@@ -159,6 +166,7 @@ export async function updateInstructorDetailsAction(
   const { error } = await saveInstructorProfile(supabase, {
     user_id: profile.id,
     years_experience: input.yearsExperience,
+    bio: input.bio,
     work_experience: input.workExperience,
     hourly_rate_cents: Math.round(input.hourlyRateEuro * 100),
     travel_distance_km: input.travelDistanceKm,

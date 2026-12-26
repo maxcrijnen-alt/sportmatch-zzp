@@ -117,14 +117,13 @@ test("sportschooldemo bevat kandidaten, agenda en alle berichtfilters", async ({
   // agenda deep link so this assertion checks the event in its own period.
   await page.goto("/organisatie/opdrachten");
   const confirmedJob = page.getByRole("link", {
-    name: "Bevestigde training in je agenda",
-    exact: true,
+    name: / avondgroep$/,
   });
   await expect(confirmedJob).toHaveAttribute("href", /\/organisatie\/opdrachten\/[0-9a-f-]+$/);
   const confirmedJobId = (await confirmedJob.getAttribute("href"))!.split("/").at(-1)!;
   await page.goto(`/agenda?job=${encodeURIComponent(confirmedJobId)}`);
   await expect(page.getByRole("heading", { name: "Agenda" })).toBeVisible();
-  await expect(page.getByText(/Bevestigde training/i).first()).toBeVisible();
+  await expect(page.getByText(/ avondgroep$/).first()).toBeVisible();
 
   await page.goto("/berichten");
   for (const tab of ["Binnengekomen", "Verzonden", "Uitnodigingen", "Afgerond"]) {

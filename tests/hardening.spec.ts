@@ -304,6 +304,18 @@ test("status, urgentie, onderhandelen en contactvelden blijven consistent", asyn
         .getByText(/Partial/)
         .first(),
     ).toBeVisible();
+    // Een deels bevestigd blok heeft in de lijst dezelfde status als op de detailpagina.
+    await instructor.goto("/opdrachten?weergave=alles");
+    for (const [label, state] of [
+      ["Partial", "Bevestigd"],
+      ["Planned", "Bevestig nu"],
+      ["Fixed", "In behandeling"],
+    ]) {
+      const card = instructor.locator("div").filter({
+        has: instructor.getByRole("heading", { name: label, exact: true }),
+      }).last();
+      await expect(card.getByText(state, { exact: true })).toBeVisible();
+    }
     await instructor.goto(`/opdrachten/${jobs.get("Covered")}`);
     const organizationContact = instructor
       .getByRole("heading", { name: "Opdracht bevestigd", exact: true })

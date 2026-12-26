@@ -216,7 +216,7 @@ export function CreateJobForm({
         ))}
         <Alert><AlertDescription>
           Inval voor {defaults.customLessonType} op {defaults.startsOn}, {defaults.startTime}–{defaults.endTime}.
-          De vestiging, sport en tijden komen uit het lesrooster. Wijzig die zo nodig eerst bij de les.
+          Vestiging, sport en tijden komen uit het lesrooster.
         </AlertDescription></Alert>
         <div className="space-y-1.5">
           <Label htmlFor="lessonContactName">Contactpersoon</Label>
@@ -447,10 +447,6 @@ export function CreateJobForm({
         </label>
         {isBlock ? (
           <>
-            <p className="text-xs text-muted-foreground">
-              Bij een lessenblok bepalen de eerste en laatste les automatisch de
-              begin- en eindtijd van de volledige dienst.
-            </p>
             <input
               name="segmentsJson"
               type="hidden"
@@ -536,7 +532,6 @@ export function CreateJobForm({
       {jobType === "permanent" ? (
         <Alert>
           <AlertDescription>
-            Voor vaste vacatures faciliteert SportMatch de sollicitatie en chat.
             De arbeidsovereenkomst sluit je rechtstreeks met de kandidaat.
           </AlertDescription>
         </Alert>

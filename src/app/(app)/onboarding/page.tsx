@@ -15,7 +15,6 @@ import { AcceptInviteForm } from "@/components/org/accept-invite-form";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -195,10 +194,6 @@ export default async function OnboardingPage() {
           <Card className="border-primary/30 ring-1 ring-primary/10">
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Je bent uitgenodigd</CardTitle>
-              <CardDescription>
-                Sluit je aan bij een bestaande organisatie in plaats van een
-                nieuwe aan te maken.
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-0 pt-0">
               {invites.map((invite) => (
@@ -219,11 +214,6 @@ export default async function OnboardingPage() {
                 ? "Richt je organisatie in"
                 : "Maak je instructeursprofiel af"}
             </CardTitle>
-            <CardDescription>
-              {isOrganization
-                ? "Na opslaan kom je op je dashboard en kun je direct je eerste opdracht plaatsen."
-                : "Na opslaan kom je op je dashboard en kun je passende opdrachten openen."}
-            </CardDescription>
           </CardHeader>
           <CardContent className="pt-5">
             {isOrganization ? (

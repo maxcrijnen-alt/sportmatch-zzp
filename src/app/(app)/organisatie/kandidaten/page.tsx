@@ -39,7 +39,7 @@ import {
 } from "@/lib/candidates/applications";
 import { getApplicantSummaries, searchCandidates } from "@/lib/candidates/search";
 import { hasRemainingLesson, type RecurringSchedule } from "@/lib/jobs/schedule";
-import { formatDate } from "@/lib/labels";
+import { formatShortDate } from "@/lib/labels";
 import { getOrgContext } from "@/lib/org/context";
 import { resolveLocationFilter } from "@/lib/org/location-filter";
 import { createClient } from "@/lib/supabase/server";
@@ -271,7 +271,6 @@ export default async function KandidatenPage({
             </Link>
           ) : null
         }
-        description="Zoek, vergelijk en nodig instructeurs uit. Iedere instructeur staat één keer in de lijst."
         title={selectedJob ? `Kandidaten · ${selectedJob.title}` : "Kandidaten"}
       />
 
@@ -359,13 +358,16 @@ export default async function KandidatenPage({
                       </Link>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                         {summary?.avgRating != null ? (
-                          <span className="inline-flex items-center gap-1">
+                          <Link
+                            className="inline-flex items-center gap-1 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                            href={`${profileHref(application.instructor_id)}#reviews`}
+                          >
                             <Stars rating={summary.avgRating} size="xs" />
                             <span className="font-semibold text-foreground">
                               {formatRating(summary.avgRating)}
                             </span>
                             <span>({summary.reviewCount})</span>
-                          </span>
+                          </Link>
                         ) : (
                           <Badge className="py-0 text-[11px]" variant="accent">
                             Eerste klus
@@ -382,7 +384,7 @@ export default async function KandidatenPage({
                     {application.job ? (
                       <>
                         <p className="truncate font-medium text-foreground">{application.job.title}</p>
-                        <p className="text-xs">{formatDate(application.job.starts_on)}</p>
+                        <p className="text-xs">{formatShortDate(application.job.starts_on)}</p>
                       </>
                     ) : null}
                   </div>
@@ -416,10 +418,9 @@ export default async function KandidatenPage({
       <Panel className="scroll-mt-24" id="zoeken">
         <PanelHeader
           count={result.total}
-          description="Op sport, lesvorm, diploma's, afstand, beschikbaarheid en reputatie."
           icon={Users}
           iconClassName="bg-accent text-accent-foreground"
-          title="Kandidaten zoeken"
+          title="Zoeken"
         />
         <div className="space-y-3 border-b border-border bg-subtle px-4 py-4 sm:px-5">
           <CandidateFilters
@@ -476,8 +477,7 @@ export default async function KandidatenPage({
           <div className="border-b border-border px-4 py-3 sm:px-5">
             <Alert variant="warning">
               <AlertDescription>
-                Rond eerst je openstaande beoordeling af. Daarna kun je weer
-                uitnodigen.
+                Rond eerst je openstaande beoordeling af.
               </AlertDescription>
             </Alert>
           </div>
@@ -487,8 +487,7 @@ export default async function KandidatenPage({
             <Alert variant="warning">
               <AlertDescription>
                 Geen actief abonnement voor{" "}
-                {inactiveLocations.map((location) => location.name).join(", ")}. Je
-                kunt daar niemand uitnodigen.{" "}
+                {inactiveLocations.map((location) => location.name).join(", ")}.{" "}
                 <Link className="font-medium underline" href="/abonnement">
                   Bekijk abonnementen
                 </Link>
@@ -500,8 +499,7 @@ export default async function KandidatenPage({
           <div className="border-b border-border px-4 py-3 sm:px-5">
             <Alert variant="warning">
               <AlertDescription>
-                De laatste les van deze opdracht is afgelopen. Je kunt niemand
-                meer uitnodigen.
+                De laatste les van deze opdracht is afgelopen.
               </AlertDescription>
             </Alert>
           </div>
@@ -510,8 +508,7 @@ export default async function KandidatenPage({
           <div className="border-b border-border px-4 py-3 sm:px-5">
             <Alert variant="warning">
               <AlertDescription>
-                Deze opdracht staat niet (meer) open in deze selectie. Je ziet
-                kandidaten voor alle open opdrachten.
+                Deze opdracht staat niet (meer) open. Je ziet alle kandidaten.
               </AlertDescription>
             </Alert>
           </div>
@@ -557,7 +554,7 @@ export default async function KandidatenPage({
                 ? "Nog geen instructeurs opgeslagen."
                 : filterCount > 0
                   ? "Probeer minder of andere filters."
-                  : "Instructeurs verschijnen hier zodra hun VOG is goedgekeurd of ze een relatie met jouw sportschool hebben."
+                  : undefined
             }
             icon={SearchX}
             title="Geen kandidaten gevonden"
@@ -586,12 +583,16 @@ export default async function KandidatenPage({
             />
           </>
         )}
-        <p className="border-t border-border px-4 py-3 text-xs leading-5 text-muted-foreground sm:px-5">
-          De matchscore (0–100) is een indicatie op basis van sport, lesvorm,
-          diploma&apos;s, afstand, beschikbaarheid, ervaring, profiel en reviews,
-          geen voorspelde slagingskans. Nieuwe instructeurs zonder reviews krijgen
-          een neutrale waardering, geen lage.
-        </p>
+        <details className="border-t border-border px-4 py-3 text-xs leading-5 text-muted-foreground sm:px-5">
+          <summary className="cursor-pointer font-medium hover:text-foreground">
+            Hoe werkt de matchscore?
+          </summary>
+          <p className="mt-1.5">
+            Een indicatie (0–100) op basis van sport, lesvorm, diploma&apos;s,
+            afstand, beschikbaarheid, ervaring, profiel en reviews; geen
+            voorspelde slagingskans. Zonder reviews telt de reputatie neutraal.
+          </p>
+        </details>
       </Panel>
     </Page>
   );

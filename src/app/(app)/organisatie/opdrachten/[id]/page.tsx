@@ -9,12 +9,11 @@ import { notFound, redirect } from "next/navigation";
 import {
   CalendarDays,
   Clock,
+  Gauge,
   Inbox,
   Mail,
   MapPin,
-  MessageSquare,
   Phone,
-  Star,
   Wallet,
 } from "lucide-react";
 import { CancelForm } from "@/components/jobs/cancel-form";
@@ -28,7 +27,7 @@ import { ReviewForm } from "@/components/jobs/review-form";
 import { ReviewAttributeList } from "@/components/reviews/review-attributes";
 import { SelectCandidateForm } from "@/components/jobs/select-candidate-form";
 import { StopSearchForm } from "@/components/jobs/stop-search-form";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Stars } from "@/components/ui/stars";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -331,7 +330,7 @@ export default async function OrganisatieOpdrachtDetailPage({
               const lessonLabel =
                 job.custom_lesson_type ||
                 job.lesson_type?.name ||
-                "Lesvorm niet opgegeven";
+                "Lesvorm onbekend";
               return job.sport ? (
                 <Badge variant="default">
                   {job.sport.name}
@@ -441,11 +440,6 @@ export default async function OrganisatieOpdrachtDetailPage({
             <Card className="border-primary">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">Toewijzing lessenblok</CardTitle>
-                <CardDescription>
-                  {confirmedSegmentInstructorIds.length > 0
-                    ? `${confirmedSegmentInstructorIds.length} instructeur${confirmedSegmentInstructorIds.length === 1 ? "" : "s"} definitief ingepland.`
-                    : "De gekozen instructeur(s) moeten de lesonderdelen nog bevestigen."}
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 pt-0">
                 <div className="space-y-2 text-sm">
@@ -467,15 +461,10 @@ export default async function OrganisatieOpdrachtDetailPage({
                             : "Lesonderdeel"}{" "}
                           · {instructor?.full_name ?? "Instructeur"}
                         </span>
-                        <Badge
-                          variant={
-                            segmentConfirmation.confirmed_at ? "success" : "warning"
-                          }
-                        >
-                          {segmentConfirmation.confirmed_at
-                            ? "Bevestigd"
-                            : "Wacht op bevestiging"}
-                        </Badge>
+                        <JobStatusIndicator
+                          size="sm"
+                          state={segmentConfirmation.confirmed_at ? "confirmed" : "planned"}
+                        />
                       </div>
                     );
                   })}
@@ -518,9 +507,6 @@ export default async function OrganisatieOpdrachtDetailPage({
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">Vervangingsvoorstellen</CardTitle>
-                <CardDescription>
-                  Jij bepaalt of een vervanger geschikt is.
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-0 pt-0">
                 {replacements.map((replacement) => (
@@ -608,10 +594,6 @@ export default async function OrganisatieOpdrachtDetailPage({
                         Beoordeel{" "}
                         {profilesById.get(instructorId)?.full_name ?? "de instructeur"}
                       </CardTitle>
-                      <CardDescription>
-                        Ieder bevestigd lid van het lessenblok krijgt een eigen,
-                        dubbelblinde beoordeling.
-                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <ReviewForm
@@ -655,10 +637,7 @@ export default async function OrganisatieOpdrachtDetailPage({
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 text-status-pending">
                   <Inbox className="h-4 w-4" />
                 </span>
-                <div>
-                  <CardTitle>Kandidaten</CardTitle>
-                  <CardDescription className="text-xs leading-5">Reacties op deze opdracht.</CardDescription>
-                </div>
+                <CardTitle>Kandidaten</CardTitle>
               </div>
               <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-muted px-1.5 text-xs font-semibold tabular-nums text-muted-foreground">
                 {applications.length}
@@ -667,7 +646,7 @@ export default async function OrganisatieOpdrachtDetailPage({
             <CardContent className="space-y-0 py-0">
               {applications.length === 0 ? (
                 <p className="py-5 text-sm text-muted-foreground">
-                  Nog geen reacties. Nodig hieronder zelf instructeurs uit.
+                  Nog geen reacties.
                 </p>
               ) : (
                 applications.map((application) => {
@@ -702,45 +681,44 @@ export default async function OrganisatieOpdrachtDetailPage({
                             >
                               {application.instructor?.full_name}
                             </Link>
-                            <p className="text-xs text-muted-foreground">
-                              {application.instructor?.city?.name ?? "Onbekende plaats"}
-                              {" · "}
-                              {applicationStatusLabels[application.status]}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 text-xs">
-                          {stats?.avg_rating != null ? (
-                            <Link
-                              aria-label={`Reviews van ${application.instructor?.full_name ?? "instructeur"}`}
-                              className="rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-                              href={`/organisatie/kandidaten/${application.instructor_id}?job=${job.id}#reviews`}
-                            >
-                              <Badge variant="outline">
-                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />{" "}
-                              {stats.avg_rating}
-                            </Badge>
-                            </Link>
-                          ) : (
-                            <Badge variant="muted">Eerste klus</Badge>
-                          )}
-                          {stats ? (
-                            <>
-                              <Badge variant="muted">
-                                {stats.completed_count} afgerond
-                              </Badge>
-                              {stats.no_show_count > 0 ? (
-                                <Badge variant="warning">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                              {stats?.avg_rating != null ? (
+                                <Link
+                                  aria-label={`Reviews van ${application.instructor?.full_name ?? "instructeur"}`}
+                                  className="inline-flex items-center gap-1 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                                  href={`/organisatie/kandidaten/${application.instructor_id}?job=${job.id}#reviews`}
+                                >
+                                  <Stars rating={stats.avg_rating} size="xs" />
+                                  <span className="font-semibold text-foreground">
+                                    {stats.avg_rating}
+                                  </span>
+                                </Link>
+                              ) : (
+                                <Badge className="py-0 text-[11px]" variant="accent">
+                                  Eerste klus
+                                </Badge>
+                              )}
+                              {stats?.reliability_score != null ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <Gauge aria-hidden="true" className="h-3 w-3" />
+                                  Betrouwbaarheid {stats.reliability_score}%
+                                </span>
+                              ) : null}
+                              {stats && stats.no_show_count > 0 ? (
+                                <Badge className="py-0 text-[11px]" variant="warning">
                                   {stats.no_show_count} no-show
                                 </Badge>
                               ) : null}
-                              {stats.reliability_score != null ? (
-                                <Badge variant="outline">
-                                  Betrouwbaarheid {stats.reliability_score}%
-                                </Badge>
+                              {application.instructor?.city?.name ? (
+                                <span>{application.instructor.city.name}</span>
                               ) : null}
-                            </>
-                          ) : null}
+                              {application.status !== "pending" ? (
+                                <span className="font-medium text-foreground">
+                                  {applicationStatusLabels[application.status]}
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
                         </div>
                       </div>
 
@@ -864,10 +842,7 @@ export default async function OrganisatieOpdrachtDetailPage({
                   <div>
                     <CardTitle className="text-base">Instructeurs uitnodigen</CardTitle>
                     <CardDescription>
-                      Instructeurs met {job.sport?.name ?? "deze sport"} als
-                      specialisatie en een geldige VOG. De volgorde weegt vooral
-                      beschikbaarheid en diploma’s. Onbekende gegevens tellen neutraal.
-                      Een uitnodiging legt nog geen les vast.
+                      Met {job.sport?.name ?? "deze sport"} en geldige VOG, beste match eerst.
                     </CardDescription>
                   </div>
                   {poolCount > 0 ? (
@@ -930,10 +905,9 @@ export default async function OrganisatieOpdrachtDetailPage({
           {job.segments.length > 0 ? (
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-base">Lessenblok</CardTitle>
-                <CardDescription>
-                  {job.segments.length} aaneengesloten lessen binnen deze opdracht.
-                </CardDescription>
+                <CardTitle className="text-base">
+                  Lessenblok · {job.segments.length} lessen
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 pt-0">
                 {job.segments.map((segment) => (
@@ -944,7 +918,7 @@ export default async function OrganisatieOpdrachtDetailPage({
                     <span className="font-medium">
                       {segment.custom_lesson_type ||
                         segment.lesson_type?.name ||
-                        "Lesvorm niet opgegeven"}
+                        "Lesvorm onbekend"}
                     </span>
                     <span className="text-sm text-muted-foreground">
                       {formatTime(segment.start_time)}–{formatTime(segment.end_time)}
@@ -995,23 +969,11 @@ export default async function OrganisatieOpdrachtDetailPage({
                     : ""}
                 </p>
                 <p className="text-muted-foreground">
-                  Dit is een registratie; SportMatch voert nog geen automatische betaling uit.
+                  SportMatch betaalt dit niet automatisch uit.
                 </p>
               </CardContent>
             </Card>
           ) : null}
-
-          {/* Chats voor deze opdracht */}
-          <Alert>
-            <MessageSquare />
-            <AlertDescription>
-              Alle gesprekken met kandidaten vind je onder{" "}
-              <Link className="font-medium text-primary hover:underline" href="/berichten">
-                Berichten
-              </Link>
-              .
-            </AlertDescription>
-          </Alert>
         </aside>
       </div>
     </Page>

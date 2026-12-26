@@ -66,7 +66,6 @@ export default async function MedewerkersPage() {
     <Page width="narrow">
       <PageHeader
         back={{ href: "/organisatie", label: "Organisatie" }}
-        description="Elke medewerker logt in met een eigen account."
         title="Medewerkers"
       />
 
@@ -120,7 +119,7 @@ export default async function MedewerkersPage() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Medewerker uitnodigen</CardTitle>
             <CardDescription>
-              Nodig een collega uit met het e-mailadres waarmee die zich registreert.
+              Gebruik het e-mailadres waarmee je collega inlogt.
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-0">

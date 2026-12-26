@@ -34,9 +34,7 @@ export function PoolInviteForm({
       {confirming ? (
         <>
           <span className="max-w-sm text-xs text-muted-foreground" role="note">
-            Je staat op het punt {poolLabel} uit te nodigen. Alleen instructeurs
-            die nog niet betrokken zijn en aan de voorwaarden voldoen krijgen
-            een uitnodiging.
+            Je staat op het punt {poolLabel} uit te nodigen.
           </span>
           <Button
             disabled={isPending}

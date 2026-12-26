@@ -1,62 +1,78 @@
-import { cn } from "@/lib/utils";
-import Link from "next/link";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Select } from "@/components/ui/select";
+import { ArrowDownUp, Star } from "lucide-react";
+import { FilterChip, FilterChips } from "@/components/ui/filter-chips";
 import type { ReviewSort } from "@/lib/reviews/filter";
 
+const sortOptions: { value: ReviewSort; label: string }[] = [
+  { value: "recent", label: "Nieuwste" },
+  { value: "oldest", label: "Oudste" },
+  { value: "highest", label: "Hoogste" },
+  { value: "lowest", label: "Laagste" },
+];
+
+/** Filter op sterren en volgorde. Elke keuze is een link, dus direct toegepast. */
 function ReviewFilters({
+  basePath,
   stars,
   sort,
-  resetHref,
-  hiddenParams = {},
+  params = {},
+  hash = "",
 }: {
+  basePath: string;
   stars: number | null;
   sort: ReviewSort;
-  resetHref: string;
-  hiddenParams?: Record<string, string | undefined>;
+  /** Overige queryparameters die behouden moeten blijven. */
+  params?: Record<string, string | undefined>;
+  hash?: string;
 }) {
+  const href = (next: { stars?: number | null; sort?: ReviewSort }) => {
+    const query = new URLSearchParams();
+    for (const [name, value] of Object.entries(params)) {
+      if (value) query.set(name, value);
+    }
+    const nextStars = next.stars === undefined ? stars : next.stars;
+    const nextSort = next.sort ?? sort;
+    if (nextStars) query.set("stars", String(nextStars));
+    if (nextSort !== "recent") query.set("sort", nextSort);
+    const value = query.toString();
+    return `${basePath}${value ? `?${value}` : ""}${hash}`;
+  };
+
   return (
-    <form
-      className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end"
-      method="get"
-    >
-      {Object.entries(hiddenParams).map(([name, value]) =>
-        value ? <input key={name} name={name} type="hidden" value={value} /> : null,
-      )}
-
-      <label className="space-y-1 text-[11px] font-medium text-muted-foreground sm:w-40">
-        Sterren
-        <Select className="h-9 sm:h-8" defaultValue={stars?.toString() ?? ""} name="stars">
-          <option value="">Alle sterren</option>
-          <option value="5">5 sterren</option>
-          <option value="4">4 sterren</option>
-          <option value="3">3 sterren</option>
-          <option value="2">2 sterren</option>
-          <option value="1">1 ster</option>
-        </Select>
-      </label>
-
-      <label className="space-y-1 text-[11px] font-medium text-muted-foreground sm:w-40">
-        Sorteren
-        <Select className="h-9 sm:h-8" defaultValue={sort} name="sort">
-          <option value="recent">Meest recent</option>
-          <option value="oldest">Oudste</option>
-          <option value="highest">Hoogste score</option>
-          <option value="lowest">Laagste score</option>
-        </Select>
-      </label>
-
-      <Button className="w-full sm:w-auto" size="sm" type="submit">
-        Toepassen
-      </Button>
-
-      <Link
-        href={resetHref}
-        className={cn(buttonVariants({ size: "sm", variant: "ghost" }), "w-full sm:w-auto", "w-full")}
-      >
-        Reset
-      </Link>
-    </form>
+    <div className="space-y-1.5">
+      <FilterChips label="Filter op sterren">
+        <FilterChip active={stars === null} href={href({ stars: null })}>
+          Alle
+        </FilterChip>
+        {[5, 4, 3, 2, 1].map((value) => (
+          <FilterChip
+            active={stars === value}
+            aria-label={`${value} ${value === 1 ? "ster" : "sterren"}`}
+            href={href({ stars: value })}
+            key={value}
+          >
+            <span className="tabular-nums">{value}</span>
+            <Star className="h-3.5 w-3.5 fill-warning text-warning" />
+          </FilterChip>
+        ))}
+      </FilterChips>
+      <div className="flex items-center gap-2">
+        <ArrowDownUp
+          aria-hidden="true"
+          className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground sm:block"
+        />
+        <FilterChips className="min-w-0 max-sm:flex-1" label="Volgorde">
+          {sortOptions.map((option) => (
+            <FilterChip
+              active={sort === option.value}
+              href={href({ sort: option.value })}
+              key={option.value}
+            >
+              {option.label}
+            </FilterChip>
+          ))}
+        </FilterChips>
+      </div>
+    </div>
   );
 }
 

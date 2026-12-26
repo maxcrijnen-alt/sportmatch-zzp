@@ -113,6 +113,7 @@ export interface Profile {
 export interface InstructorProfile {
   user_id: string;
   birth_date: string | null;
+  bio: string;
   work_experience: string;
   years_experience: number;
   hourly_rate_cents: number | null;

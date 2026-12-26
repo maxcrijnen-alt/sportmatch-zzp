@@ -101,11 +101,6 @@ export default async function OrganizationStatisticsPage({
           />
         ))}
       </div>
-
-      <p className="text-xs leading-5 text-muted-foreground">
-        Alleen gegevens die in SportMatch zijn vastgelegd tellen mee. Externe
-        planning- of omzetgegevens worden niet geschat.
-      </p>
     </Page>
   );
 }

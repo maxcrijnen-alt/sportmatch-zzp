@@ -118,6 +118,13 @@ function agendaPayLabel(job: NonNullable<AgendaConfirmationRow["job"]>) {
   return job.pay_is_negotiable ? `${label} (onderhandelbaar)` : label;
 }
 
+/** Zet de lesvorm alleen voor de titel als die er nog niet in staat. */
+function agendaTitle(lessonName: string | undefined, title: string) {
+  return lessonName && !title.toLowerCase().includes(lessonName.toLowerCase())
+    ? `${lessonName} · ${title}`
+    : title;
+}
+
 class SportMatchAgendaProvider implements AgendaProvider {
   readonly id = "sportmatch";
 
@@ -322,7 +329,7 @@ class SportMatchAgendaProvider implements AgendaProvider {
           ({
             id: `${row.id}-${occurrenceIndex}`,
             jobId: job.id,
-            title: `${job.custom_lesson_type ?? job.lesson_type?.name ?? "Les"} · ${job.title}`,
+            title: agendaTitle(job.custom_lesson_type ?? job.lesson_type?.name, job.title),
             date,
             startTime: job.start_time,
             endTime: job.end_time,
@@ -426,7 +433,7 @@ class SportMatchAgendaProvider implements AgendaProvider {
               return dates.map((date, occurrenceIndex) => ({
                 id: `planning-${job.id}-${occurrenceIndex}`,
                 jobId: job.id,
-                title: `${job.custom_lesson_type ?? job.lesson_type?.name ?? "Les"} · ${job.title}`,
+                title: agendaTitle(job.custom_lesson_type ?? job.lesson_type?.name, job.title),
                 date,
                 startTime: job.start_time,
                 endTime: job.end_time,

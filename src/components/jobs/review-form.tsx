@@ -128,8 +128,7 @@ export function ReviewForm({
           </span>
         </div>
         <p className="text-xs text-muted-foreground">
-          Je beoordeling wordt pas zichtbaar nadat beide partijen hebben
-          beoordeeld.
+          Zichtbaar zodra jullie allebei hebben beoordeeld.
         </p>
       </fieldset>
 
@@ -142,7 +141,7 @@ export function ReviewForm({
           className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
           id={`${id}-attributes-hint`}
         >
-          <span>Kies maximaal drie kenmerken die goed bij deze samenwerking passen.</span>
+          <span>Kies er maximaal drie.</span>
           <span aria-live="polite" className="font-medium tabular-nums">
             {attributes.length} van {MAX_REVIEW_ATTRIBUTES} gekozen
           </span>
@@ -188,8 +187,7 @@ export function ReviewForm({
         </div>
         {limitReached ? (
           <p className="text-xs text-muted-foreground">
-            Je hebt drie kenmerken gekozen. Klik op een gekozen kenmerk om te
-            wisselen.
+            Klik op een gekozen kenmerk om te wisselen.
           </p>
         ) : null}
       </fieldset>

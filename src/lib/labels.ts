@@ -19,6 +19,11 @@ export const jobTypeLabels: Record<JobType, string> = {
   permanent: "Vaste vacature",
 };
 
+/** Soort opdracht, alleen als die afwijkt van een gewone eenmalige les. */
+export function notableJobTypeLabel(type: JobType): string | undefined {
+  return type === "one_time" ? undefined : jobTypeLabels[type];
+}
+
 export const jobStatusLabels: Record<JobStatus, string> = {
   open: "Open",
   confirmed: "Bevestigd",
@@ -109,6 +114,23 @@ export function formatDate(value: string | Date): string {
     month: "long",
     year: "numeric",
   }).format(date);
+}
+
+/** Korte datum voor lijsten, zoals "wo 30 dec". Het jaar staat erbij zodra de
+ * datum meer dan een half jaar van vandaag ligt. */
+export function formatShortDate(value: string, now = new Date()): string {
+  const date = new Date(`${value.slice(0, 10)}T12:00:00Z`);
+  const distant = Math.abs(date.getTime() - now.getTime()) > 183 * 86_400_000;
+  return new Intl.DateTimeFormat("nl-NL", {
+    timeZone: "UTC",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(distant ? { year: "numeric" } : {}),
+  })
+    .format(date)
+    .replaceAll(".", "")
+    .replace(",", "");
 }
 
 export function formatDateTime(value: string | Date): string {

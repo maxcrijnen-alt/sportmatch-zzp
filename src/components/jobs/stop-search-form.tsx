@@ -33,8 +33,7 @@ export function StopSearchForm({ jobId }: { jobId: string }) {
       <input name="jobId" type="hidden" value={jobId} />
       <p className="text-sm font-medium">Stop met zoeken</p>
       <p className="text-xs text-muted-foreground">
-        Nieuwe instructeurs kunnen hierna niet meer reageren. Een match via
-        SportMatch rond je af via kandidaatselectie en bevestiging.
+        Hierna kan niemand meer reageren.
       </p>
       {state.error ? (
         <Alert variant="destructive"><AlertDescription>{state.error}</AlertDescription></Alert>

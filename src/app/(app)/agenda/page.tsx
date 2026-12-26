@@ -56,11 +56,6 @@ export default async function AgendaPage({ searchParams }: AgendaPageProps) {
     <Page width="wide">
       <PageHeader
         title="Agenda"
-        description={
-          orgContext
-            ? "Lesrooster en invalopdrachten. Klik op een tegel om te filteren."
-            : undefined
-        }
         actions={
           orgContext ? (
             <>

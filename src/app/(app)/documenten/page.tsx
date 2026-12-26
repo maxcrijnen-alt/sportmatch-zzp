@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -85,9 +84,6 @@ export default async function DocumentenPage() {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Nieuw document uploaden</CardTitle>
-          <CardDescription>
-            Sportdiploma&apos;s, EHBO/BHV/AED, VOG en aansprakelijkheidsverzekering.
-          </CardDescription>
         </CardHeader>
         <CardContent className="pt-0">
           <DocumentUploadForm userId={profile.id} />

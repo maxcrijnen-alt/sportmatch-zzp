@@ -159,8 +159,7 @@ export function AddLocationForm({ cities }: { cities: City[] }) {
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        Elke vestiging krijgt automatisch 30 dagen gratis proefperiode; daarna
-        € 5 per maand (excl. btw).
+        30 dagen gratis, daarna € 5 per maand per vestiging (excl. btw).
       </p>
       <Button disabled={isPending} size="sm" type="submit">
         {isPending ? "Toevoegen…" : "Vestiging toevoegen"}

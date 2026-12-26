@@ -35,6 +35,10 @@ export interface AgendaEvent {
   instructorName: string;
   rosterInstructorName?: string;
   detailHref: string;
+  /** Soort opdracht als die niet eenmalig is, zodat een reeks geen losse les lijkt. */
+  jobTypeLabel?: string;
+  /** Directe actie naast de detaillink, bijvoorbeeld aanmelden. */
+  action?: { href: string; label: string };
 }
 
 export interface AgendaQueryContext {

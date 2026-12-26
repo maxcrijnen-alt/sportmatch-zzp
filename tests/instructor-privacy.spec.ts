@@ -37,7 +37,7 @@ test("private administratie blijft afgeschermd terwijl profiel en kandidaten wer
   }
 
   async function noPrivateRead(client: SupabaseClient) {
-    for (const column of ["birth_date", "kvk_number", "btw_number", "*"]) {
+    for (const column of ["birth_date", "kvk_number", "btw_number", "bio", "*"]) {
       const result = await client.from("instructor_profiles").select(column).eq("user_id", ids.a);
       expect(result.error?.code).toBe("42501");
       expect(result.data).toBeNull();
@@ -77,7 +77,7 @@ test("private administratie blijft afgeschermd terwijl profiel en kandidaten wer
     for (const actor of ["a", "b", "demo-a", "demo-b"] as const) {
       expect((await admin.from("instructor_profiles").insert({
         user_id: ids[actor], birth_date: originalBirthDate, kvk_number: "12345678", btw_number: vat,
-        years_experience: 5, work_experience: "Vijf jaar groepslessen. Synthetische privacyfixture.",
+        years_experience: 5, bio: "Synthetische bio.", work_experience: "Vijf jaar groepslessen. Synthetische privacyfixture.",
         hourly_rate_cents: 4500, travel_distance_km: 30,
       })).error).toBeNull();
     }
@@ -152,11 +152,12 @@ test("private administratie blijft afgeschermd terwijl profiel en kandidaten wer
     expect(candidate.error).toBeNull();
     expect(candidate.data).not.toBeNull();
     expect(Object.keys(candidate.data!).sort()).toEqual([
-      "age", "hourly_rate_cents", "travel_distance_km", "user_id", "work_experience", "years_experience",
+      "age", "bio", "hourly_rate_cents", "travel_distance_km", "user_id", "work_experience", "years_experience",
     ]);
     const today = dateInAmsterdam(new Date());
     const expectedAge = Number(today.slice(0, 4)) - 1990 - (today.slice(5) < "03-14" ? 1 : 0);
     expect(candidate.data!.age).toBe(expectedAge);
+    expect(candidate.data!.bio).toBe("Synthetische bio.");
 
     await login("a");
     await page.goto("/profiel");
@@ -186,6 +187,7 @@ test("private administratie blijft afgeschermd terwijl profiel en kandidaten wer
     await expect(page.getByText(`${expectedAge} jaar`, { exact: true })).toBeVisible();
     await expect(page.getByText("VOG goedgekeurd", { exact: true })).toBeVisible();
     await expect(page.getByText("Vijf jaar groepslessen. Synthetische privacyfixture.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Synthetische bio.", { exact: true })).toBeVisible();
     await expect(page.getByRole("img", { name: "CI Privacy a", exact: true })).toBeVisible();
     await expect.poll(() => page.getByRole("img", { name: "CI Privacy a", exact: true })
       .evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);

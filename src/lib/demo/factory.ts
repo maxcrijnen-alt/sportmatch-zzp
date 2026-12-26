@@ -38,6 +38,20 @@ const userSpecs: DemoUserSpec[] = [
   { key: "starter", name: "Noa Smit", role: "instructor" },
 ];
 
+// Zelfde volgorde als instructorIds: Iris, Sanne, Joost, Noa.
+const instructorBios = [
+  "Energieke trainer met oog voor techniek. Valt graag in, ook op korte termijn.",
+  "Geeft al elf jaar groepslessen. Rustig, duidelijk en goed voorbereid.",
+  "Sportieve coach die houdt van tempo en een goede sfeer in de groep.",
+  "Net gediplomeerd en gemotiveerd om ervaring op te doen.",
+];
+const instructorExperience = [
+  "Zes jaar groepslessen bij twee sportscholen in Utrecht.",
+  "Elf jaar groepslessen en small group training, waarvan vier als hoofdinstructeur.",
+  "Vier jaar bootcamp en krachttraining, vooral avondgroepen.",
+  "Stage gelopen bij een sportschool met groepslessen.",
+];
+
 function futureDate(days: number): string {
   return addCalendarDays(dateInAmsterdam(new Date()), days);
 }
@@ -187,10 +201,9 @@ export async function createDemoSession(role: DemoRole): Promise<DemoCredentials
           years_experience: [6, 11, 4, 0][index],
           hourly_rate_cents: [5000, 6000, 4500, 4000][index],
           travel_distance_km: 50,
-          work_experience:
-            index === 3
-              ? "Nieuw op SportMatch, met relevante diploma's en een compleet profiel."
-              : "Ervaren sportinstructeur voor groepslessen en invalopdrachten.",
+          work_experience: instructorExperience[index],
+          bio: instructorBios[index],
+          kvk_number: "00000000",
         })),
       ),
       admin.from("document_uploads").insert(
@@ -341,6 +354,10 @@ export async function createDemoSession(role: DemoRole): Promise<DemoCredentials
       "permanent",
     ] as const;
     const demoLocations = [centrumLocation, leidscheRijnLocation] as const;
+    const lessonNames = sports.map(
+      (sport) =>
+        lessonTypeBySport.get(sport.id as string)?.name ?? (sport.name as string),
+    );
     const openJobs = sports.map((sport, index) => {
       const lessonType = lessonTypeBySport.get(sport.id as string);
       const jobLocation = demoLocations[index % demoLocations.length];
@@ -352,8 +369,9 @@ export async function createDemoSession(role: DemoRole): Promise<DemoCredentials
         job_type: jobTypes[index % jobTypes.length],
         sport_id: sport.id,
         lesson_type_id: lessonType?.id ?? null,
-        title: `${lessonType?.name ?? sport.name} gezocht`,
-        description: `Een duidelijke demo-opdracht bij vestiging ${jobLocation.name}, met materiaal op locatie en een vast aanspreekpunt.`,
+        title: `${lessonNames[index]} gezocht`,
+        description:
+          "Vaste groep van ongeveer 16 deelnemers. Muziek en materiaal zijn aanwezig. Meld je een kwartier van tevoren bij de balie.",
         starts_on: futureDate(2 + index),
         start_time: index % 2 === 0 ? "18:00" : "19:00",
         end_time: index % 2 === 0 ? "19:00" : "20:30",
@@ -387,17 +405,12 @@ export async function createDemoSession(role: DemoRole): Promise<DemoCredentials
       users.get("average")!,
       instructorId,
     ];
-    const historyTitles = [
-      "Eerder succesvol samengewerkt",
-      "Afgeronde invaltraining",
-      "Afgeronde yogales",
-    ];
     const historySpecs = historyInstructors.map((historyInstructor, index) => ({
       instructorId: historyInstructor,
-      title: historyTitles[index] ?? "Afgeronde training",
+      startsOn: pastDate(7 + index),
       job: {
         ...openJobs[index],
-        title: historyTitles[index] ?? "Afgeronde training",
+        title: `Inval ${lessonNames[index] ?? "groepsles"}`,
         starts_on: pastDate(7 + index),
         status: "completed",
       },
@@ -444,7 +457,7 @@ export async function createDemoSession(role: DemoRole): Promise<DemoCredentials
         .from("jobs")
         .insert({
           ...openJobs[0],
-          title: "Kandidaat gekozen – wacht op bevestiging",
+          title: `${lessonNames[0]} extra les`,
           starts_on: futureDate(4),
           status: "open",
         })
@@ -464,7 +477,7 @@ export async function createDemoSession(role: DemoRole): Promise<DemoCredentials
           .insert({
             job_id: awaitingJob.id,
             instructor_id: awaitingInstructorId,
-            message: "Ik ben beschikbaar en akkoord met de voorgestelde les.",
+            message: "Ik kan die avond en geef deze les vaker.",
           })
           .select("id")
           .single();
@@ -482,7 +495,7 @@ export async function createDemoSession(role: DemoRole): Promise<DemoCredentials
           job_id: awaitingJob.id,
           application_id: awaitingApplication.id,
           instructor_id: awaitingInstructorId,
-          terms: { note: "Kandidaat gekozen; instructeur moet nog bevestigen." },
+          terms: { note: "Graag een kwartier vooraf aanwezig" },
           organization_agreed_at: new Date().toISOString(),
           organization_agreed_by: ownerId,
           instructor_agreed_at: null,
@@ -499,7 +512,7 @@ export async function createDemoSession(role: DemoRole): Promise<DemoCredentials
         .from("jobs")
         .insert({
           ...openJobs[0],
-          title: "Bevestigde training in je agenda",
+          title: `${lessonNames[0]} avondgroep`,
           starts_on: futureDate(1),
           status: "confirmed",
         })
@@ -514,7 +527,7 @@ export async function createDemoSession(role: DemoRole): Promise<DemoCredentials
           .insert({
             job_id: plannedJob.id,
             instructor_id: instructorId,
-            message: "Bevestigd voor de demo-agenda.",
+            message: "Deze avond kan ik, tot dan!",
             status: "accepted",
           })
           .select("id")
@@ -548,24 +561,24 @@ export async function createDemoSession(role: DemoRole): Promise<DemoCredentials
       const { data: historyJobRows, error: historyJobsError } = await admin
         .from("jobs")
         .insert(historySpecs.map((spec) => spec.job))
-        .select("id, title");
+        .select("id, title, starts_on");
       assertDatabaseResult(historyJobsError, "Demo-historieopdrachten ontbreken");
       if (!historyJobRows?.length) {
         throw new Error("Demo-historieopdrachten ontbreken.");
       }
 
-      const historySpecByTitle = new Map(
-        historySpecs.map((spec) => [spec.title, spec] as const),
+      const historySpecByDate = new Map(
+        historySpecs.map((spec) => [spec.startsOn, spec] as const),
       );
       const historyJobs = historyJobRows.map((row) => {
-        const spec = historySpecByTitle.get(row.title as string);
+        const spec = historySpecByDate.get(row.starts_on as string);
         if (!spec) {
           throw new Error("Demo-historieopdracht kon niet worden gekoppeld.");
         }
         return {
           id: row.id as string,
           instructorId: spec.instructorId,
-          title: spec.title,
+          title: row.title as string,
         };
       });
 
@@ -629,8 +642,12 @@ export async function createDemoSession(role: DemoRole): Promise<DemoCredentials
                 reviewer_id: historyJob.instructorId,
                 reviewee_id: ownerId,
                 side: "instructor",
-                rating: 4,
-                comment: "Prettige samenwerking en heldere briefing.",
+                rating: [5, 3, 4][index],
+                comment: [
+                  "Fijne groep en alles stond klaar.",
+                  "Prima les, alleen was de briefing wat kort.",
+                  "Prettige samenwerking en heldere briefing.",
+                ][index],
                 released_at: confirmedAt,
               },
             ]),
@@ -846,7 +863,7 @@ export async function createDemoSession(role: DemoRole): Promise<DemoCredentials
         user_id: ownerId,
         notification_type: "chat_message",
         title: "Nieuw chatbericht",
-        body: "Iris bevestigde dat ze eerder aanwezig is.",
+        body: "Iris is een kwartier eerder aanwezig.",
         href: `/berichten/${plannedChatId}`,
       },
       ...(primaryHistory

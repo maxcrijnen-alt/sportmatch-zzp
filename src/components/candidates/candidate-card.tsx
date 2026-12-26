@@ -85,8 +85,12 @@ export function CandidateCard({
   jobTitles: Map<string, string>;
   selectedJobId: string | null;
 }) {
-  const sports = chipList(candidate.sportIds, sportNames, relevantSports);
-  const lessons = chipList(candidate.lessonTypeIds, lessonTypeNames, relevantLessonTypes);
+  // Relevante sporten en lesvormen eerst, samen maximaal drie.
+  const specialties = chipList(
+    [...candidate.lessonTypeIds, ...candidate.sportIds],
+    new Map([...sportNames, ...lessonTypeNames]),
+    new Set([...relevantSports, ...relevantLessonTypes]),
+  );
   const availability = candidate.availability
     ? availabilityDisplay[candidate.availability]
     : null;
@@ -197,9 +201,6 @@ export function CandidateCard({
                 ? `Betrouwbaarheid ${candidate.reliability}%`
                 : "Betrouwbaarheid nog onbekend"}
             </span>
-            {candidate.completedCount > 0 ? (
-              <span>{candidate.completedCount} afgerond</span>
-            ) : null}
           </div>
         </div>
       </div>
@@ -261,23 +262,16 @@ export function CandidateCard({
             <span className={cn("inline-flex items-center gap-1 font-medium", availability.className)}>
               <availability.icon aria-hidden="true" className="h-3.5 w-3.5" />
               {availability.label}
-              {!selectedJobId && matchJobTitle ? (
-                <span className="font-normal text-muted-foreground"> · {matchJobTitle}</span>
-              ) : null}
             </span>
           ) : null}
-          {!selectedJobId ? (
-            matchJobTitle ? (
-              <span className="text-foreground">Past bij {matchJobTitle}</span>
-            ) : (
-              <span>Geen passende open opdracht</span>
-            )
+          {!selectedJobId && matchJobTitle ? (
+            <span className="text-foreground">Past bij {matchJobTitle}</span>
           ) : null}
         </div>
 
-        {sports.visible.length > 0 || lessons.visible.length > 0 ? (
+        {specialties.visible.length > 0 ? (
           <ul aria-label="Sporten en lesvormen" className="flex flex-wrap gap-1">
-            {[...sports.visible, ...lessons.visible].map((item) => (
+            {specialties.visible.map((item) => (
               <li key={item.id}>
                 <Badge
                   className={cn("py-0 text-[11px]", !item.relevant && "font-normal")}
@@ -287,16 +281,16 @@ export function CandidateCard({
                 </Badge>
               </li>
             ))}
-            {sports.hidden + lessons.hidden > 0 ? (
+            {specialties.hidden > 0 ? (
               <li>
                 <Badge className="py-0 text-[11px] font-normal" variant="muted">
-                  +{sports.hidden + lessons.hidden}
+                  +{specialties.hidden}
                 </Badge>
               </li>
             ) : null}
           </ul>
         ) : (
-          <p className="text-xs">Nog geen sporten of lesvormen opgegeven.</p>
+          <p className="text-xs">Geen lesvormen opgegeven.</p>
         )}
       </div>
 

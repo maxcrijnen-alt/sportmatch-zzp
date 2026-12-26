@@ -73,17 +73,18 @@ function StatusIcon({ state }: { state: AgendaEventState }) {
 
 export function JobStatusIndicator({
   state,
+  label = labels[state],
   showLabel = true,
   size = "md",
   className,
 }: {
   state: AgendaEventState;
+  /** Alternatieve verwoording, bijvoorbeeld vanuit de instructeur. */
+  label?: string;
   showLabel?: boolean;
   size?: keyof typeof sizeClasses;
   className?: string;
 }) {
-  const label = labels[state];
-
   return (
     <span
       className={cn(

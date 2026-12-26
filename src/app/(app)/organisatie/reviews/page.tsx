@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Star } from "lucide-react";
 import { PendingReviews } from "@/components/reviews/pending-reviews";
+import { ReviewFilters } from "@/components/reviews/review-filters";
 import { ReviewItem } from "@/components/reviews/review-item";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -17,6 +18,7 @@ import { TabLinks } from "@/components/ui/tabs";
 import { getSessionProfile } from "@/lib/auth/session";
 import { formatDate } from "@/lib/labels";
 import { getOrgContext } from "@/lib/org/context";
+import { filterAndSortReviews, parseReviewFilters } from "@/lib/reviews/filter";
 import { createClient } from "@/lib/supabase/server";
 import type { Review } from "@/types/database";
 
@@ -31,13 +33,14 @@ interface ReviewRow extends Review {
 export default async function OrganisatieReviewsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; stars?: string; sort?: string }>;
 }) {
   const profile = await getSessionProfile();
   const orgContext = await getOrgContext();
   const supabase = await createClient();
   const params = await searchParams;
   const activeView = params.view === "given" ? "given" : "received";
+  const { stars, sort } = parseReviewFilters(params);
 
   if (!profile || !supabase) {
     redirect("/login");
@@ -103,7 +106,10 @@ export default async function OrganisatieReviewsPage({
       ? (
           receivedReviews.reduce((sum, review) => sum + review.rating, 0) /
           receivedReviews.length
-        ).toFixed(1)
+        ).toLocaleString("nl-NL", {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        })
       : null;
   const reviewedPairs = new Set(
     myReviews?.map(
@@ -128,8 +134,8 @@ export default async function OrganisatieReviewsPage({
       ),
   );
 
-  const visibleReviews =
-    activeView === "received" ? receivedReviews : givenReviews;
+  const viewReviews = activeView === "received" ? receivedReviews : givenReviews;
+  const visibleReviews = filterAndSortReviews(viewReviews, stars, sort);
 
   return (
     <Page width="narrow">
@@ -137,7 +143,7 @@ export default async function OrganisatieReviewsPage({
 
       {pendingReviews.length > 0 ? (
         <PendingReviews
-          description="Rond deze beoordeling af voordat je een nieuwe opdracht plaatst of kandidaat kiest."
+          description="Nodig om weer te plaatsen of te kiezen."
           items={pendingReviews.map((job) => ({
             id: job.id as string,
             title: job.title as string,
@@ -148,12 +154,17 @@ export default async function OrganisatieReviewsPage({
 
       <div className="grid grid-cols-2 gap-3">
         <StatTile
+          href="/organisatie/reviews?view=received"
           icon={Star}
-          label="Gemiddelde ontvangen score"
+          label="Gemiddelde score"
           tone="warning"
           value={average ?? "—"}
         />
-        <StatTile label="Beoordelingen" value={receivedReviews.length} />
+        <StatTile
+          href="/organisatie/reviews?view=received"
+          label="Beoordelingen"
+          value={receivedReviews.length}
+        />
       </div>
 
       <TabLinks
@@ -177,18 +188,29 @@ export default async function OrganisatieReviewsPage({
 
       <Panel>
         <PanelHeader
-          description="Zichtbaar zodra beide partijen hebben beoordeeld."
           title={
             activeView === "received"
               ? "Ontvangen beoordelingen"
               : "Gegeven beoordelingen"
           }
         />
+        {viewReviews.length > 1 ? (
+          <div className="border-b border-border bg-subtle px-4 py-3 sm:px-5">
+            <ReviewFilters
+              basePath="/organisatie/reviews"
+              params={{ view: activeView }}
+              sort={sort}
+              stars={stars}
+            />
+          </div>
+        ) : null}
         {visibleReviews.length === 0 ? (
           <PanelEmpty>
-            {activeView === "received"
-              ? "Nog geen ontvangen beoordelingen."
-              : "Nog geen beoordelingen gegeven."}
+            {viewReviews.length > 0
+              ? "Geen beoordelingen met dit filter."
+              : activeView === "received"
+                ? "Nog geen ontvangen beoordelingen."
+                : "Nog geen beoordelingen gegeven."}
           </PanelEmpty>
         ) : (
           <PanelList>

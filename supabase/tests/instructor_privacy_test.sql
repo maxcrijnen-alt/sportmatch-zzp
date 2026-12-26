@@ -112,6 +112,29 @@ do $$ begin
 end $$;
 update public.instructor_profiles set birth_date=date '1992-03-14' where user_id=auth.uid();
 
+-- The short bio is optional, limited and only readable through the RPCs.
+update public.instructor_profiles set bio='Synthetic bio' where user_id=auth.uid();
+do $$ begin
+  begin
+    update public.instructor_profiles set bio=repeat('x',281) where user_id=auth.uid();
+    raise exception 'FAIL: bio length is not limited';
+  exception when check_violation then null;
+  end;
+  if (select bio from public.get_instructor_private_profile(auth.uid())) <> 'Synthetic bio'
+     or (select bio from public.get_instructor_candidate_profile(auth.uid())) <> 'Synthetic bio' then
+    raise exception 'FAIL: own bio is missing';
+  end if;
+end $$;
+select pg_temp.privacy_denied($q$select bio from public.instructor_profiles$q$);
+select set_config('request.jwt.claim.sub',pg_temp.privacy_id('b')::text,true);
+select pg_temp.privacy_denied($q$select bio from public.instructor_profiles$q$);
+update public.instructor_profiles set bio='ILLEGAL' where user_id=pg_temp.privacy_id('a');
+do $$ begin
+  if exists(select 1 from public.get_instructor_candidate_profile(pg_temp.privacy_id('a'))) then
+    raise exception 'FAIL: another instructor can read a bio';
+  end if;
+end $$;
+
 -- Schools retain the minimal catalogue, never administrative fields.
 select set_config('request.jwt.claim.sub',pg_temp.privacy_id('school')::text,true);
 select pg_temp.privacy_denied($q$select birth_date,kvk_number,btw_number from public.instructor_profiles$q$);
@@ -120,7 +143,8 @@ do $$ begin
     raise exception 'FAIL: school can read private administration';
   end if;
   if not exists(select 1 from public.get_instructor_candidate_profile(pg_temp.privacy_id('a'))
-                where years_experience=5 and hourly_rate_cents=4500 and age is not null) then
+                where years_experience=5 and hourly_rate_cents=4500 and age is not null
+                  and bio='Synthetic bio') then
     raise exception 'FAIL: school lost safe candidate details';
   end if;
   if exists(select 1 from public.instructor_profiles where user_id=pg_temp.privacy_id('demo-a')) then
@@ -166,6 +190,7 @@ end $$;
 set local role anon;
 select set_config('request.jwt.claim.sub','',true);
 select pg_temp.privacy_denied($q$select birth_date,kvk_number,btw_number from public.instructor_profiles$q$);
+select pg_temp.privacy_denied($q$select bio from public.instructor_profiles$q$);
 select pg_temp.privacy_denied($q$select * from public.get_instructor_private_profile(null)$q$);
 select pg_temp.privacy_denied($q$select * from public.get_instructor_candidate_profile(null)$q$);
 

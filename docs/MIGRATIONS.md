@@ -43,6 +43,14 @@ schema werken, dus bij een probleem is terugzetten van de app voldoende. Maak
 de migrations niet ongedaan: dat zou gekozen kenmerken wissen. Vraag vooraf
 afzonderlijk akkoord.
 
+`20261226190000_instructor_bio.sql` volgt daarna. Deze versie voegt
+`instructor_profiles.bio` toe (maximaal 280 tekens, standaard leeg) en maakt
+`get_instructor_private_profile` en `get_instructor_candidate_profile` opnieuw
+aan met die ene extra kolom. Doelgroep en rechten blijven gelijk; op de kolom
+zelf is geen leesrecht. Voer hem uit vóór de app: zonder deze kolom mislukken
+het opslaan van het instructeursprofiel en het starten van een demo. De vorige
+app blijft op het nieuwe schema werken. Vraag vooraf afzonderlijk akkoord.
+
 ## Historische uitgangssituatie
 
 Het bestaande Supabase-project `fdlhhkwemjbctsmgwgvt` bevat het schema uit

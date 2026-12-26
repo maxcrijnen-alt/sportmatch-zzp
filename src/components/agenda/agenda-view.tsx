@@ -11,6 +11,7 @@ import {
   format,
   isSameDay,
   isSameMonth,
+  isSameWeek,
   isWeekend,
   parseISO,
   startOfMonth,
@@ -40,6 +41,7 @@ import { dateInAmsterdam } from "@/lib/datetime/amsterdam";
 import { groupAgendaEvents } from "@/lib/agenda/merge-lessons";
 import { cn } from "@/lib/utils";
 import type { AgendaEvent, AgendaEventState } from "@/lib/agenda/types";
+import { instructorStateLabels } from "@/lib/jobs/instructor-state";
 import type { UserRole } from "@/types/database";
 
 type AgendaViewMode = "list" | "month" | "week" | "day";
@@ -63,6 +65,11 @@ const legend: { state: AgendaEventState; label: string; lessonsOnly?: boolean }[
   { state: "confirmed", label: "Bevestigd" },
   { state: "closed", label: "Gesloten" },
 ];
+
+/** Instructeurs zien dezelfde tekens, verwoord vanuit hun eigen reactie. */
+function roleStateLabel(role: AgendaRole, state: AgendaEventState) {
+  return role === "instructor" ? instructorStateLabels[state] : undefined;
+}
 
 /** Korte, zichtbare statustekst op kaarten. De volledige status blijft
  * beschikbaar voor schermlezers via de statusindicator. */
@@ -116,28 +123,24 @@ type FocusKey = "lessons" | "replacement" | "open" | "unconfirmed" | "confirmed"
 const focusFilters: {
   key: FocusKey;
   label: string;
-  hint: string;
   tone: string;
   match: (event: AgendaEvent) => boolean;
 }[] = [
   {
     key: "lessons",
     label: "Lessen",
-    hint: "In het rooster",
     tone: "text-foreground",
     match: (event) => Boolean(event.lessonId) && event.state !== "cancelled",
   },
   {
     key: "replacement",
     label: "Inval nodig",
-    hint: "Nog geen opdracht",
     tone: "text-status-pending",
     match: (event) => event.state === "replacement_needed" && !event.ended,
   },
   {
     key: "open",
     label: "Open opdrachten",
-    hint: "Nog geen instructeur",
     tone: "text-status-searching",
     match: (event) =>
       event.state === "searching" || event.state === "action_required",
@@ -145,7 +148,6 @@ const focusFilters: {
   {
     key: "unconfirmed",
     label: "Bevestiging ontbreekt",
-    hint: "Wacht op instructeur",
     tone: "text-status-pending",
     match: (event) =>
       event.state === "planned" || event.state === "partially_confirmed",
@@ -153,7 +155,6 @@ const focusFilters: {
   {
     key: "confirmed",
     label: "Bevestigd",
-    hint: "Rond",
     tone: "text-status-confirmed",
     match: (event) => event.state === "confirmed",
   },
@@ -214,7 +215,7 @@ function EventCard({
   const cancelled = event.state === "cancelled";
 
   if (compact) {
-    return (
+    const card = (
       <Link
         className={cn(
           "group block rounded-md border border-l-[3px] border-border bg-card px-2 py-1.5 shadow-xs transition-[border-color,box-shadow] hover:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
@@ -229,22 +230,32 @@ function EventCard({
           </span>
         <span
           className={cn(
-            "mt-0.5 line-clamp-2 block text-xs font-medium leading-4 text-foreground group-hover:text-primary",
+            "mt-0.5 line-clamp-2 block break-words text-xs font-medium leading-4 text-foreground group-hover:text-primary",
             cancelled && "line-through",
           )}
         >
           {event.title}
         </span>
+        {event.jobTypeLabel ? (
+          <span className="mt-0.5 block text-[11px] font-medium leading-4 text-muted-foreground">
+            {event.jobTypeLabel}
+          </span>
+        ) : null}
         <span className="mt-1 block text-[11px] leading-4">
           <PersonLine event={event} role={role} />
         </span>
         <span className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] font-medium leading-4">
-          <JobStatusIndicator showLabel={false} size="xs" state={event.state} />
+          <JobStatusIndicator
+            label={roleStateLabel(role, event.state)}
+            showLabel={false}
+            size="xs"
+            state={event.state}
+          />
           <span aria-hidden="true" className={stateTextClasses[event.state]}>
-            {shortStateLabels[event.state]}
+            {roleStateLabel(role, event.state) ?? shortStateLabels[event.state]}
           </span>
           <span className="ml-auto">
-            <KindTag event={event} />
+            {role === "organization" ? <KindTag event={event} /> : null}
           </span>
         </span>
         {event.scheduleChanged ? (
@@ -255,15 +266,24 @@ function EventCard({
         ) : null}
       </Link>
     );
+
+    return event.action ? (
+      <div className="space-y-1">
+        {card}
+        <EventAction className="w-full px-1" event={event} />
+      </div>
+    ) : (
+      card
+    );
   }
 
   const person = role === "organization" ? event.instructorName : event.organizationName;
   const personMissing = role === "organization" && UNASSIGNED_LABELS.has(person);
 
-  return (
+  const card = (
     <Link
       className={cn(
-        "group flex items-start gap-3 rounded-lg border border-l-[3px] border-border bg-card p-3 shadow-xs transition-[border-color,box-shadow] hover:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+        "group flex min-w-0 flex-1 items-start gap-3 rounded-lg border border-l-[3px] border-border bg-card p-3 shadow-xs transition-[border-color,box-shadow] hover:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
         accentClasses[event.state],
         cancelled && "opacity-70",
         highlighted && "ring-2 ring-primary/40",
@@ -279,14 +299,21 @@ function EventCard({
             )}
           >
             <span className="min-w-0">{event.title}</span>
-            <KindTag event={event} />
+            {role === "organization" ? <KindTag event={event} /> : null}
           </p>
           <span className="shrink-0 text-[13px] font-semibold tabular-nums text-foreground">
             {time(event.startTime)}–{time(event.endTime)}
           </span>
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <JobStatusIndicator size="sm" state={event.state} />
+          <JobStatusIndicator
+            label={roleStateLabel(role, event.state)}
+            size="sm"
+            state={event.state}
+          />
+          {event.jobTypeLabel ? (
+            <span className="font-medium text-foreground">{event.jobTypeLabel}</span>
+          ) : null}
           <span
             className={cn(
               "inline-flex items-center gap-1",
@@ -317,6 +344,37 @@ function EventCard({
           {event.sourceLabel ? <span>{event.sourceLabel}</span> : null}
         </div>
       </div>
+    </Link>
+  );
+
+  return event.action ? (
+    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+      {card}
+      <EventAction event={event} />
+    </div>
+  ) : (
+    card
+  );
+}
+
+/** Actie naast de kaart; de kaart zelf blijft één link naar de details. */
+function EventAction({
+  event,
+  className,
+}: {
+  event: AgendaEvent;
+  className?: string;
+}) {
+  if (!event.action) return null;
+  return (
+    <Link
+      aria-label={`${event.action.label}: ${event.title}, ${format(parseISO(event.date), "d MMMM", { locale: nl })}${
+        event.jobTypeLabel ? ` (${event.jobTypeLabel})` : ""
+      }`}
+      className={cn(buttonVariants({ size: "sm" }), className)}
+      href={event.action.href}
+    >
+      {event.action.label}
     </Link>
   );
 }
@@ -363,8 +421,8 @@ function EmptyDay({ filtered = false }: { filtered?: boolean }) {
     <div className="flex items-center gap-2 rounded-lg border border-dashed border-border-strong px-3 py-4 text-sm text-muted-foreground">
       <CalendarDays className="h-4 w-4" />
       {filtered
-        ? "Niets gevonden voor dit filter in deze periode."
-        : "Geen lessen of opdrachten in deze periode."}
+        ? "Niets gevonden met dit filter."
+        : "Niets gepland in deze periode."}
     </div>
   );
 }
@@ -380,20 +438,11 @@ function ReplacementQueue({ events }: { events: AgendaEvent[] }) {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/20 bg-warning-soft px-3 py-2 sm:px-4">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-amber-900">
           <TriangleAlert className="h-4 w-4 text-status-pending" />
-          Inval nodig in deze periode
+          Inval nodig
           <span className="rounded-md bg-card px-1.5 text-xs tabular-nums text-amber-900">
             {events.length}
           </span>
         </h2>
-        <p className="flex items-center gap-1 text-[11px] font-medium text-amber-900/80">
-          Les
-          <ArrowRight className="h-3 w-3" />
-          <span className="text-status-pending">Inval nodig</span>
-          <ArrowRight className="h-3 w-3" />
-          Invalopdracht
-          <ArrowRight className="h-3 w-3" />
-          Bevestigd
-        </p>
       </div>
       <ul className="divide-y divide-border">
         {events.map((event) => {
@@ -416,7 +465,7 @@ function ReplacementQueue({ events }: { events: AgendaEvent[] }) {
               </div>
               {synthetic ? (
                 <span className="shrink-0 text-xs text-muted-foreground">
-                  Voorbeeldles · geen echte opdracht
+                  Voorbeeldles
                 </span>
               ) : (
                 <Link
@@ -442,14 +491,17 @@ export function AgendaView({
   highlightedJobId,
   highlightedLessonId,
   defaultView = "list",
+  startDate,
   overview = false,
 }: {
   events: AgendaEvent[];
   role: AgendaRole;
-  exportHref: string;
+  exportHref?: string;
   highlightedJobId?: string;
   highlightedLessonId?: string;
   defaultView?: AgendaViewMode;
+  /** Dag (yyyy-MM-dd) waarop de agenda opent; standaard vandaag. */
+  startDate?: string;
   /** Toon tellingen, filters en de inval-actielijst (sportschoolagenda). */
   overview?: boolean;
 }) {
@@ -463,7 +515,7 @@ export function AgendaView({
     );
     return highlighted
       ? parseISO(highlighted.date)
-      : parseISO(dateInAmsterdam(new Date()));
+      : parseISO(startDate ?? dateInAmsterdam(new Date()));
   });
   const today = dateInAmsterdam(new Date());
   const isHighlighted = (event: AgendaEvent) =>
@@ -540,9 +592,9 @@ export function AgendaView({
         ? `${format(weekDays[0], "d MMM", { locale: nl })} – ${format(weekDays[6], "d MMM yyyy", { locale: nl })}`
         : format(cursor, "MMMM yyyy", { locale: nl });
 
-  const visibleLegend = legend.filter(
-    (item) => !item.lessonsOnly || (role === "organization" && hasLessons),
-  );
+  const visibleLegend = legend
+    .filter((item) => !item.lessonsOnly || (role === "organization" && hasLessons))
+    .map((item) => ({ ...item, label: roleStateLabel(role, item.state) ?? item.label }));
 
   return (
     <div className="space-y-3">
@@ -605,14 +657,16 @@ export function AgendaView({
                 </button>
               ))}
             </div>
-            <a
-              className={cn(buttonVariants({ size: "sm", variant: "outline" }), "h-10 sm:h-9")}
-              href={exportHref}
-              title="Exporteer .ics"
-            >
-              <Download className="h-4 w-4" />
-              <span className="sr-only sm:not-sr-only">Exporteer .ics</span>
-            </a>
+            {exportHref ? (
+              <a
+                className={cn(buttonVariants({ size: "sm", variant: "outline" }), "h-10 sm:h-9")}
+                href={exportHref}
+                title="Exporteer .ics"
+              >
+                <Download className="h-4 w-4" />
+                <span className="sr-only">Exporteer .ics</span>
+              </a>
+            ) : null}
           </div>
         </div>
 
@@ -629,7 +683,7 @@ export function AgendaView({
                 <button
                   aria-pressed={active}
                   className={cn(
-                    "flex flex-col items-start bg-card px-3 py-2 text-left transition-colors hover:bg-subtle focus-visible:relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40",
+                    "flex items-center justify-between gap-2 bg-card px-3 py-2 text-left transition-colors hover:bg-subtle focus-visible:relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40",
                     active && "bg-primary-soft hover:bg-primary-soft",
                     item.key === "confirmed" && "max-lg:hidden",
                   )}
@@ -642,14 +696,11 @@ export function AgendaView({
                   </span>
                   <span
                     className={cn(
-                      "text-xl font-semibold leading-7 tabular-nums",
+                      "text-lg font-semibold leading-7 tabular-nums",
                       count > 0 ? item.tone : "text-muted-foreground/60",
                     )}
                   >
                     {count}
-                  </span>
-                  <span className="text-[11px] leading-4 text-muted-foreground">
-                    {item.hint}
                   </span>
                 </button>
               );
@@ -838,6 +889,11 @@ export function AgendaView({
                   "flex gap-3 border-b border-border px-2 py-2 last:border-b-0 md:block md:min-h-56 md:border-b-0 md:border-r md:p-1.5 md:last:border-r-0",
                   isWeekend(day) && "bg-subtle/60",
                   isToday && "bg-primary-soft/40",
+                  // Voorbije lege dagen kosten op een telefoon alleen ruimte.
+                  dayEvents.length === 0 &&
+                    format(day, "yyyy-MM-dd") < today &&
+                    isSameWeek(day, parseISO(today), { weekStartsOn: 1 }) &&
+                    "max-md:hidden",
                 )}
                 key={day.toISOString()}
               >

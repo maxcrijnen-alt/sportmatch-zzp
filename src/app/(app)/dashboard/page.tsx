@@ -44,7 +44,7 @@ import { jobStatusIndicatorLabels } from "@/components/jobs/job-status-indicator
 import { subscriptionGrantsAccess } from "@/lib/billing/access";
 import { getOrgContext } from "@/lib/org/context";
 import { resolveLocationFilter } from "@/lib/org/location-filter";
-import { formatDate, formatTime } from "@/lib/labels";
+import { formatShortDate, formatTime } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/server";
 import type { JobStatus, Subscription } from "@/types/database";
 
@@ -199,8 +199,7 @@ export default async function DashboardPage({
       ...(hasPendingReview
         ? [
             {
-              title: "Beoordeling afronden",
-              description: "Er staat nog een verplichte review open.",
+              title: "Review achterlaten",
               href: "/organisatie/reviews?view=given",
             },
           ]
@@ -209,7 +208,7 @@ export default async function DashboardPage({
         ? [
             {
               title: "Reacties beoordelen",
-              description: `${pendingApplicationCount} ${pendingApplicationCount === 1 ? "reactie wacht" : "reacties wachten"} op beoordeling.`,
+              count: pendingApplicationCount,
               href: "/organisatie/kandidaten",
             },
           ]
@@ -217,9 +216,9 @@ export default async function DashboardPage({
       ...(searchingJobCount > 0
         ? [
             {
-              title: "Open opdrachten opvolgen",
-              description: `${searchingJobCount} ${searchingJobCount === 1 ? "opdracht heeft" : "opdrachten hebben"} nog een les zonder gekozen of bevestigde instructeur.`,
-              href: "/organisatie/opdrachten",
+              title: "Instructeur zoeken",
+              count: searchingJobCount,
+              href: "/organisatie/opdrachten?status=zoeken",
             },
           ]
         : []),
@@ -227,7 +226,6 @@ export default async function DashboardPage({
         ? [
             {
               title: "Abonnement vestiging controleren",
-              description: "Minimaal één vestiging heeft geen actieve toegang.",
               href: "/abonnement",
             },
           ]
@@ -237,37 +235,30 @@ export default async function DashboardPage({
     const primaryAction =
       pendingConfirmationCount > 0
         ? {
-            title: "Bevestigingen opvolgen",
-            text: `${pendingConfirmationCount} ${
+            title: `${pendingConfirmationCount} ${
               pendingConfirmationCount === 1 ? "opdracht wacht" : "opdrachten wachten"
-            } nog op definitieve bevestiging van de instructeur.`,
-            href: "/organisatie/opdrachten",
-            cta: "Bekijk bevestigingen",
+            } op bevestiging`,
+            href: "/organisatie/opdrachten?status=actie",
+            cta: "Bekijken",
           }
         : pendingApplicationCount > 0
           ? {
-              title: "Nieuwe reacties beoordelen",
-              text: `${pendingApplicationCount} ${
-                pendingApplicationCount === 1 ? "reactie staat" : "reacties staan"
-              } klaar om te vergelijken en op te volgen.`,
+              title: `${pendingApplicationCount} nieuwe ${
+                pendingApplicationCount === 1 ? "reactie" : "reacties"
+              }`,
               href: "/organisatie/kandidaten",
               cta: "Bekijk kandidaten",
             }
           : searchingJobCount > 0
             ? {
-                title: "Nog iemand vinden",
-                text: `${searchingJobCount} ${
-                  searchingJobCount === 1 ? "open opdracht heeft" : "open opdrachten hebben"
-                } nog een les zonder gekozen of bevestigde instructeur.`,
-                href: "/organisatie/opdrachten",
-                cta: "Bekijk open opdrachten",
+                title: `${searchingJobCount} ${
+                  searchingJobCount === 1 ? "opdracht" : "opdrachten"
+                } zonder instructeur`,
+                href: "/organisatie/opdrachten?status=zoeken",
+                cta: "Bekijken",
               }
             : {
-                title: openJobCount > 0 ? "Alles is opgevolgd" : "Klaar voor een nieuwe opdracht",
-                text:
-                  openJobCount > 0
-                    ? "Je open opdrachten hebben allemaal opvolging. Houd de agenda in de gaten voor de volgende stap."
-                    : "Er staat nu niets open. Plaats een nieuwe opdracht zodra je weer iemand nodig hebt.",
+                title: openJobCount > 0 ? "Alles is opgevolgd" : "Er staat niets open",
                 href: openJobCount > 0 ? "/agenda" : "/organisatie/opdrachten/nieuw",
                 cta: openJobCount > 0 ? "Bekijk agenda" : "Nieuwe opdracht",
               };
@@ -291,12 +282,10 @@ export default async function DashboardPage({
           <Alert variant="warning">
             <AlertTitle>Niet alle vestigingen hebben actieve toegang</AlertTitle>
             <AlertDescription>
-              Voor vestigingen zonder actief abonnement kun je geen nieuwe
-              opdrachten plaatsen of bevestigen.{" "}
+              Daar kun je niets plaatsen of bevestigen.{" "}
               <Link className="font-medium underline" href="/abonnement">
-                Bekijk je abonnementen
+                Bekijk abonnementen
               </Link>
-              .
             </AlertDescription>
           </Alert>
         ) : null}
@@ -304,27 +293,26 @@ export default async function DashboardPage({
         <FocusCard
         cta={primaryAction.cta}
         href={primaryAction.href}
-        text={primaryAction.text}
         title={primaryAction.title}
       />
 
         <div className="grid grid-cols-3 gap-2 sm:gap-3">
           <StatTile
-            href="/organisatie/opdrachten"
+            href="/organisatie/opdrachten?status=zoeken"
             icon={X}
-            label="Nog iemand zoeken"
+            label="Nog niemand"
             tone={searchingJobCount > 0 ? "danger" : "default"}
             value={searchingJobCount}
           />
           <StatTile
             href="/organisatie/kandidaten"
             icon={Inbox}
-            label="Reacties te beoordelen"
+            label="Reacties"
             tone={pendingApplicationCount > 0 ? "warning" : "default"}
             value={pendingApplicationCount}
           />
           <StatTile
-            href="/organisatie/opdrachten"
+            href="/organisatie/opdrachten?status=actie"
             icon={Clock3}
             label="Wacht op bevestiging"
             tone={pendingConfirmationCount > 0 ? "warning" : "default"}
@@ -393,13 +381,13 @@ export default async function DashboardPage({
                     className="flex items-center gap-1 px-4 py-3 text-sm font-medium text-primary hover:bg-subtle sm:px-5"
                     href="/organisatie/opdrachten"
                   >
-                    Bekijk alle urgente opdrachten
+                    Alle urgente opdrachten
                     <ChevronRight className="h-4 w-4" />
                   </Link>
                 ) : null}
               </PanelList>
             ) : (
-              <PanelEmpty>Geen open opdrachten binnen 7 dagen.</PanelEmpty>
+              <PanelEmpty>Alles is ingevuld.</PanelEmpty>
             )}
           </Panel>
 
@@ -544,8 +532,7 @@ export default async function DashboardPage({
     ...(hasPendingReview
       ? [
           {
-            title: "Beoordeling afronden",
-            description: "Er staat nog een verplichte review open.",
+            title: "Review achterlaten",
             href: "/reviews?view=given",
           },
         ]
@@ -554,7 +541,7 @@ export default async function DashboardPage({
       ? [
           {
             title: "Uitnodiging beantwoorden",
-            description: `${pendingInvitationCount} ${pendingInvitationCount === 1 ? "uitnodiging wacht" : "uitnodigingen wachten"} op jouw reactie.`,
+            count: pendingInvitationCount,
             href: "/mijn-reacties",
           },
         ]
@@ -563,7 +550,7 @@ export default async function DashboardPage({
       ? [
           {
             title: "Opdracht bevestigen",
-            description: `${pendingConfirmationCount} ${pendingConfirmationCount === 1 ? "opdracht wacht" : "opdrachten wachten"} op jouw definitieve bevestiging.`,
+            count: pendingConfirmationCount,
             href: firstPendingConfirmationJobId
               ? `/opdrachten/${firstPendingConfirmationJobId}`
               : "/mijn-reacties",
@@ -573,11 +560,10 @@ export default async function DashboardPage({
     ...(!vogValid
       ? [
           {
-            title: "VOG regelen",
-            description:
+            title:
               latestVog?.status === "pending"
-                ? "Je VOG wacht nog op controle."
-                : "Er is nog geen geldige, goedgekeurde VOG.",
+                ? "VOG wacht op controle"
+                : "VOG inleveren",
             href: "/documenten",
           },
         ]
@@ -586,7 +572,6 @@ export default async function DashboardPage({
       ? [
           {
             title: "Profiel aanvullen",
-            description: "Je basisprofiel mist nog informatie voor betere matching.",
             href: "/profiel",
           },
         ]
@@ -596,64 +581,54 @@ export default async function DashboardPage({
   const primaryAction =
     pendingInvitationCount > 0
       ? {
-          title: "Je hebt een nieuwe uitnodiging",
-          text: `${pendingInvitationCount} ${
-            pendingInvitationCount === 1 ? "sportschool wil" : "sportscholen willen"
-          } je rechtstreeks boeken. Bekijk datum, locatie en vergoeding en reageer.`,
+          title:
+            pendingInvitationCount === 1
+              ? "Een sportschool nodigt je uit"
+              : `${pendingInvitationCount} sportscholen nodigen je uit`,
           href: "/mijn-reacties",
-          cta: "Bekijk uitnodigingen",
+          cta: "Bekijken",
         }
       : pendingConfirmationCount > 0
         ? {
             title: "Een sportschool heeft jou gekozen",
-            text: `${pendingConfirmationCount} ${
-              pendingConfirmationCount === 1 ? "opdracht wacht" : "opdrachten wachten"
-            } nog op jouw definitieve bevestiging.`,
             href: firstPendingConfirmationJobId
               ? `/opdrachten/${firstPendingConfirmationJobId}`
               : "/mijn-reacties",
-            cta: "Bevestiging bekijken",
+            cta: "Bevestigen",
           }
         : !vogValid
           ? {
-              title: "Je VOG vraagt aandacht",
-              text:
+              title:
                 latestVog?.status === "pending"
-                  ? "Je VOG wacht nog op controle. Je kunt opdrachten bekijken, maar commerciële acties blijven beperkt totdat deze is goedgekeurd."
-                  : "Zorg voor een geldige, goedgekeurde VOG zodat je kunt reageren, uitnodigingen accepteren en bevestigd kunt worden.",
+                  ? "Je VOG wacht op controle"
+                  : "Lever je VOG in om te reageren",
               href: "/documenten",
               cta: "Bekijk documenten",
             }
           : profileNeedsAttention
             ? {
-                title: "Maak je profiel completer",
-                text:
-                  "Vul je woonplaats, reisafstand, tarief en werkervaring zo volledig mogelijk in. Dat verbetert je matching en geeft sportscholen meer context.",
+                title: "Je profiel is nog niet compleet",
                 href: "/profiel",
-                cta: "Profiel aanvullen",
+                cta: "Aanvullen",
               }
             : pendingApplicationCount > 0
               ? {
-                  title: "Je reacties lopen",
-                  text: `${pendingApplicationCount} ${
-                    pendingApplicationCount === 1 ? "reactie staat" : "reacties staan"
-                  } nog open. Je hoeft niets opnieuw te versturen; houd opvolging en berichten in de gaten.`,
+                  title: `${pendingApplicationCount} ${
+                    pendingApplicationCount === 1 ? "reactie" : "reacties"
+                  } in behandeling`,
                   href: "/mijn-reacties",
                   cta: "Mijn reacties",
                 }
               : nextConfirmedJob
                 ? {
-                    title: "Je volgende klus staat gepland",
-                    text: `${nextConfirmedJob.title} · ${formatDate(
+                    title: `Volgende klus: ${formatShortDate(
                       nextConfirmedJob.starts_on,
-                    )} om ${formatTime(nextConfirmedJob.start_time)}.`,
+                    )}, ${formatTime(nextConfirmedJob.start_time)}`,
                     href: `/opdrachten/${nextConfirmedJob.id}`,
                     cta: "Bekijk opdracht",
                   }
                 : {
                     title: "Bekijk passende opdrachten",
-                    text:
-                      "Er staat nu geen actie voor je open. Bekijk opdrachten die passen bij je sport, reisafstand en voorkeuren.",
                     href: "/opdrachten",
                     cta: "Opdrachten bekijken",
                   };
@@ -676,7 +651,6 @@ export default async function DashboardPage({
             <Link className="font-medium underline" href="/abonnement">
               Bekijk je abonnement
             </Link>
-            .
           </AlertDescription>
         </Alert>
       ) : null}
@@ -684,7 +658,6 @@ export default async function DashboardPage({
       <FocusCard
         cta={primaryAction.cta}
         href={primaryAction.href}
-        text={primaryAction.text}
         title={primaryAction.title}
       />
 
@@ -709,7 +682,7 @@ export default async function DashboardPage({
               : "/mijn-reacties"
           }
           icon={Clock3}
-          label="Wacht op jouw bevestiging"
+          label="Bevestigen"
           tone={pendingConfirmationCount > 0 ? "warning" : "default"}
           value={pendingConfirmationCount}
         />
@@ -732,7 +705,7 @@ export default async function DashboardPage({
               }
               icon={CalendarCheck}
               iconClassName="bg-primary-soft text-primary"
-              title="Eerstvolgende bevestigde klus"
+              title="Volgende klus"
             />
             {nextConfirmedJob ? (
               <Link
@@ -751,10 +724,8 @@ export default async function DashboardPage({
                 <JobStatusIndicator showLabel={false} size="sm" state="confirmed" />
               </Link>
             ) : (
-              <div className="space-y-3 px-4 py-4 sm:px-5">
-                <p className="text-sm text-muted-foreground">
-                  Er staat nu geen bevestigde toekomstige klus in je planning.
-                </p>
+              <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-5">
+                <p className="text-sm text-muted-foreground">Nog niets gepland.</p>
                 <Link
                   className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
                   href="/opdrachten"

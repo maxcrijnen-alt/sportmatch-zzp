@@ -8,22 +8,20 @@ export const metadata: Metadata = {
   title: "Hoe het werkt",
 };
 
-const instructorSteps = [
-  "Registreer je gratis en vul je profiel in: specialisaties, uurtarief, reisafstand en beschikbaarheid.",
-  "Upload je diploma's, EHBO/BHV, VOG en verzekering. Na handmatige controle krijg je zichtbare badges.",
-  "Vergelijk open opdrachten op sport, reisafstand en vergoeding. Spoedopdrachten staan bovenaan.",
-  "Reageer met “Ik ben beschikbaar” of doe een tegenvoorstel op de vergoeding.",
-  "Chat met de organisatie en ga digitaal akkoord met de opdrachtvoorwaarden.",
-  "Na afloop beoordelen jullie elkaar. Zo groeit je betrouwbaarheidsscore.",
+const organizationSteps = [
+  "Voeg je vestigingen toe.",
+  "Plaats een opdracht: inval, losse les, reeks of vacature.",
+  "Vergelijk reacties of nodig zelf instructeurs uit.",
+  "Kies een kandidaat. De opdracht is definitief zodra die akkoord geeft.",
+  "Beoordeel elkaar na afloop.",
 ];
 
-const organizationSteps = [
-  "Registreer je organisatie en voeg je vestigingen toe.",
-  "Plaats een opdracht: spoed-inval, eenmalig, terugkerend, tijdelijk of een vaste vacature.",
-  "Ontvang reacties van passende instructeurs en vergelijk kandidaten op afstand, ervaring en beoordeling.",
-  "Nodig zelf instructeurs uit of accepteer een tegenvoorstel.",
-  "Ga digitaal akkoord; daarna bevestigt de instructeur en is de opdracht definitief.",
-  "Na afloop beoordelen jullie elkaar en bouw je aan een vast netwerk van invallers.",
+const instructorSteps = [
+  "Vul je profiel, tarief en reisafstand in.",
+  "Upload je VOG en diploma's voor badges.",
+  "Reageer met “Ik ben beschikbaar” of doe een tegenvoorstel.",
+  "Chat over de details en bevestig.",
+  "Beoordeel elkaar na afloop.",
 ];
 
 export default function HoeHetWerktPage() {
@@ -31,68 +29,59 @@ export default function HoeHetWerktPage() {
     <div className="mx-auto w-full max-w-4xl px-4 py-12">
       <h1 className="text-3xl font-semibold tracking-tight">Hoe het werkt</h1>
       <p className="mt-3 text-muted-foreground">
-        {BRAND.name} brengt vraag en aanbod in de sportwereld samen. Het
-        platform faciliteert matching, communicatie, documentcontrole en
-        transparante opdrachtvoorwaarden — de opdracht zelf en de betaling
-        daarvan regelen jullie rechtstreeks met elkaar.
+        De opdracht en de betaling regelen jullie rechtstreeks met elkaar.
       </p>
 
-      <h2 className="mt-10 text-xl font-semibold">Voor sportorganisaties</h2>
-      <ol className="mt-4 space-y-3">
-        {organizationSteps.map((step, index) => (
-          <li className="flex gap-3" key={step}>
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-              {index + 1}
-            </span>
-            <span className="pt-0.5 text-sm">{step}</span>
-          </li>
+      <div className="mt-8 grid gap-4 md:grid-cols-2">
+        {[
+          { title: "Voor sportorganisaties", steps: organizationSteps },
+          { title: "Voor instructeurs", steps: instructorSteps },
+        ].map((route) => (
+          <section
+            className="rounded-xl border border-border bg-card p-5 shadow-card"
+            key={route.title}
+          >
+            <h2 className="text-lg font-semibold">{route.title}</h2>
+            <ol className="mt-4 space-y-3">
+              {route.steps.map((step, index) => (
+                <li className="flex gap-3" key={step}>
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                    {index + 1}
+                  </span>
+                  <span className="text-sm leading-6">{step}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
         ))}
-      </ol>
-
-      <h2 className="mt-10 text-xl font-semibold">Voor instructeurs</h2>
-      <ol className="mt-4 space-y-3">
-        {instructorSteps.map((step, index) => (
-          <li className="flex gap-3" key={step}>
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">
-              {index + 1}
-            </span>
-            <span className="pt-0.5 text-sm">{step}</span>
-          </li>
-        ))}
-      </ol>
+      </div>
 
       <h2 className="mt-10 text-xl font-semibold">Spoed, annulering en vervanging</h2>
-      <div className="mt-4 space-y-4 text-sm text-muted-foreground">
+      <div className="mt-4 space-y-3 text-sm leading-6 text-muted-foreground">
         <p>
-          <strong className="text-foreground">Spoedopdrachten.</strong> De
-          organisatie bepaalt zelf of iets spoed is en mag daarvoor een hogere
-          vergoeding bieden. Spoedopdrachten vallen extra op in de lijst.
+          <strong className="text-foreground">Spoed.</strong> De organisatie
+          bepaalt wat spoed is. Die opdrachten vallen extra op.
         </p>
         <p>
           <strong className="text-foreground">Vervanging.</strong> Kan een
-          instructeur onverwacht niet komen, dan mag hij of zij zelf een
-          vervanger voorstellen. De organisatie beoordeelt en keurt de vervanger
-          altijd eerst goed.
+          instructeur toch niet? Dan mag die een vervanger voorstellen. De
+          organisatie keurt die eerst goed.
         </p>
         <p>
-          <strong className="text-foreground">Annuleringsregeling.</strong>{" "}
-          Wordt een bevestigde opdracht geannuleerd zonder goedgekeurde
-          vervanger of goedgekeurde overmacht, dan geldt een vergoeding van
-          150% van het totaal afgesproken bedrag. Dit werkt wederzijds. Een
-          beroep op overmacht vraagt afgeschermd bewijs en beoordeling door een
-          beheerder. De verrekening verloopt rechtstreeks tussen partijen en
-          niet via SportMatch.
+          <strong className="text-foreground">Annuleren.</strong> Zonder
+          goedgekeurde vervanger of overmacht geldt voor beide partijen een
+          vergoeding van 150% van het afgesproken bedrag. Overmacht vraagt
+          afgeschermd bewijs en wordt door een beheerder beoordeeld. De
+          verrekening loopt niet via {BRAND.name}.
         </p>
       </div>
 
       <Alert className="mt-10" variant="info">
         <AlertTitle>Belangrijk</AlertTitle>
         <AlertDescription>
-          {BRAND.name} geeft geen juridisch of fiscaal advies en garandeert
-          niet dat een samenwerking voldoet aan de regels rond zelfstandig
-          ondernemerschap. Organisaties en instructeurs blijven zelf
-          verantwoordelijk voor de juiste contractvorm, belastingen,
-          verzekeringen, diploma-eisen en naleving van wet- en regelgeving.
+          {BRAND.name} geeft geen juridisch of fiscaal advies. Jullie blijven
+          zelf verantwoordelijk voor contractvorm, belastingen, verzekeringen,
+          diploma-eisen en naleving van wet- en regelgeving.
         </AlertDescription>
       </Alert>
 

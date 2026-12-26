@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { CountBadge } from "@/components/ui/badge";
 import { CheckCircle2, ChevronRight, ListTodo } from "lucide-react";
 import { Panel, PanelHeader, PanelList } from "@/components/ui/page";
 
 export interface DashboardTodoItem {
   title: string;
-  description: string;
+  /** Aantal open punten, als dat meer zegt dan de titel. */
+  count?: number;
   href: string;
 }
 
@@ -25,29 +27,21 @@ function DashboardTodoList({ items }: { items: DashboardTodoItem[] }) {
         </div>
       ) : (
         <PanelList>
-          {items.map((item, index) => (
+          {items.map((item) => (
             <Link
-              className="group flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none sm:px-5"
+              className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none sm:px-5"
               href={item.href}
               key={item.title}
             >
               <span
                 aria-hidden="true"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border-strong bg-card text-[11px] font-semibold tabular-nums text-muted-foreground"
-              >
-                {index + 1}
+                className="h-5 w-5 shrink-0 rounded-md border-2 border-border-strong bg-card"
+              />
+              <span className="min-w-0 flex-1 text-sm font-medium leading-5 group-hover:text-primary">
+                {item.title}
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium leading-5">{item.title}</p>
-                <p className="line-clamp-1 text-[13px] leading-5 text-muted-foreground">
-                  {item.description}
-                </p>
-              </div>
-              <span className="hidden h-8 shrink-0 items-center gap-1 rounded-md border border-border bg-card px-3 text-[13px] font-medium text-foreground shadow-xs transition-colors group-hover:border-primary/30 group-hover:text-primary sm:inline-flex">
-                Openen
-                <ChevronRight className="h-3.5 w-3.5" />
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground sm:hidden" />
+              {item.count && item.count > 1 ? <CountBadge>{item.count}</CountBadge> : null}
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
             </Link>
           ))}
         </PanelList>

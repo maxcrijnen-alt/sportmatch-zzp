@@ -79,7 +79,6 @@ export default async function ProfielPage() {
     if (details) {
       instructorSection = (
         <ProfileSection
-          description="Tarief, reisafstand, statussen en specialisaties."
           icon={Dumbbell}
           title="Instructeursgegevens"
         >
@@ -147,7 +146,6 @@ export default async function ProfielPage() {
       ) : null}
 
       <ProfileSection
-        description="Contactgegevens worden pas gedeeld na een bevestigde opdracht."
         icon={UserRound}
         title="Persoonlijke gegevens"
       >

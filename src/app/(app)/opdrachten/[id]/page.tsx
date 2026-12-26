@@ -21,6 +21,7 @@ import { ApplyForm } from "@/components/jobs/apply-form";
 import { CancelForm } from "@/components/jobs/cancel-form";
 import { ConfirmJobForm } from "@/components/jobs/confirm-job-form";
 import { CounterofferForm } from "@/components/jobs/counteroffer-form";
+import { JobStatusIndicator } from "@/components/jobs/job-status-indicator";
 import { JobFacts } from "@/components/jobs/job-facts";
 import { ProblemReportForm } from "@/components/jobs/problem-report-form";
 import { ReplacementForm } from "@/components/jobs/replacement-form";
@@ -43,12 +44,12 @@ import {
   formatDate,
   formatEuro,
   formatTime,
-  jobStatusLabels,
   jobTypeLabels,
 } from "@/lib/labels";
 import {
   respondCounterofferAction,
 } from "@/lib/jobs/actions";
+import { deriveInstructorState } from "@/lib/jobs/instructor-state";
 import { describePay, fetchJobWithRelations } from "@/lib/jobs/queries";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -227,6 +228,13 @@ export default async function OpdrachtDetailPage({
     (confirmation?.instructor_id === profile.id && confirmation.confirmed_at) ||
     activeSegmentConfirmations.some((item) => item.confirmed_at);
 
+  const ownStatus = deriveInstructorState({
+    jobStatus: job.status,
+    applicationStatus: application?.status,
+    selected: Boolean(isSelected),
+    confirmed: Boolean(isConfirmedForMe),
+  });
+
   let counteroffers: JobCounteroffer[] = [];
   if (application) {
     const { data } = await supabase
@@ -276,7 +284,7 @@ export default async function OpdrachtDetailPage({
               const lessonLabel =
                 job.custom_lesson_type ||
                 job.lesson_type?.name ||
-                "Lesvorm niet opgegeven";
+                "Lesvorm onbekend";
               return job.sport ? (
                 <Badge variant="default">
                   {job.sport.name}
@@ -288,7 +296,7 @@ export default async function OpdrachtDetailPage({
                 <Badge variant="outline">{lessonLabel}</Badge>
               );
             })()}
-            <Badge variant="muted">{jobStatusLabels[job.status]}</Badge>
+            <JobStatusIndicator label={ownStatus.label} state={ownStatus.state} />
           </>
         }
         title={job.title}
@@ -423,7 +431,7 @@ export default async function OpdrachtDetailPage({
                 : ""}
             </p>
             <p className="text-muted-foreground">
-              Dit is een registratie; SportMatch voert nog geen automatische betaling uit.
+              SportMatch betaalt dit niet automatisch uit.
             </p>
           </CardContent>
         </Card>
@@ -433,8 +441,7 @@ export default async function OpdrachtDetailPage({
         <Alert>
           <AlertTitle>Vaste vacature</AlertTitle>
           <AlertDescription>
-            Het platform faciliteert de sollicitatie en het contact. De formele
-            arbeidsovereenkomst sluit je rechtstreeks met de werkgever.
+            De arbeidsovereenkomst sluit je rechtstreeks met de werkgever.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -447,9 +454,9 @@ export default async function OpdrachtDetailPage({
         <Card className="border-primary">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Je bent uitgenodigd!</CardTitle>
-            <CardDescription>
-              {invitation.message || "De organisatie nodigt je uit voor deze opdracht."}
-            </CardDescription>
+            {invitation.message ? (
+              <CardDescription>{invitation.message}</CardDescription>
+            ) : null}
           </CardHeader>
           <CardContent className="flex gap-2 pt-0">
             <RespondInvitationForm id={invitation.id} />
@@ -461,8 +468,7 @@ export default async function OpdrachtDetailPage({
         <Alert variant="warning">
           <AlertTitle>Goedgekeurde VOG nodig</AlertTitle>
           <AlertDescription>
-            Je kunt opdrachten bekijken, maar pas reageren of een uitnodiging
-            accepteren nadat SportMatch je geldige VOG heeft goedgekeurd. {" "}
+            Daarna kun je reageren.{" "}
             <Link className="font-medium underline" href="/documenten">Open Documenten</Link>.
           </AlertDescription>
         </Alert>
@@ -472,8 +478,7 @@ export default async function OpdrachtDetailPage({
         <Alert variant="warning">
           <AlertTitle>Je hebt nog een beoordeling openstaan</AlertTitle>
           <AlertDescription>
-            Rond eerst je verplichte beoordeling af. Je kunt intussen deze
-            opdracht en je berichten blijven bekijken. {" "}
+            Daarna kun je weer reageren.{" "}
             <Link className="font-medium underline" href="/reviews">Naar beoordelingen</Link>.
           </AlertDescription>
         </Alert>
@@ -484,14 +489,10 @@ export default async function OpdrachtDetailPage({
         <Card className="border-primary">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">De organisatie heeft jou gekozen 🎉</CardTitle>
-            <CardDescription>
-              Controleer de samenvatting en bevestig om de opdracht definitief te
-              maken.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 pt-0">
             <div className="rounded-lg bg-muted p-3 text-sm">
-              <p className="font-medium">Samenvatting van de afspraak</p>
+              <p className="font-medium">De afspraak</p>
               <ul className="mt-2 space-y-1 text-muted-foreground">
                 <li>Opdracht: {job.title}</li>
                 <li>
@@ -526,8 +527,8 @@ export default async function OpdrachtDetailPage({
                 ) : null}
               </ul>
               <p className="mt-2 text-xs text-muted-foreground">
-                Na bevestiging geldt de annuleringsregeling en worden
-                contactgegevens zichtbaar voor beide partijen.
+                Na bevestiging geldt de annuleringsregeling en zien jullie elkaars
+                contactgegevens.
               </p>
             </div>
             <ConfirmJobForm jobId={job.id} />
@@ -540,9 +541,6 @@ export default async function OpdrachtDetailPage({
         <Card className="border-primary">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Opdracht bevestigd</CardTitle>
-            <CardDescription>
-              Contactgegevens van de organisatie zijn nu zichtbaar.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 pt-0">
             {contact && (contact.full_name?.trim() || contact.email?.trim() || contact.phone?.trim()) ? (
@@ -574,7 +572,7 @@ export default async function OpdrachtDetailPage({
                 {segments.length === 0 ? (
                   <div>
                     <p className="mb-2 text-sm font-medium">
-                      Kun je onverwacht niet? Stel een vervanger voor
+                      Vervanger voorstellen
                     </p>
                     <ReplacementForm
                       candidates={replacementCandidates}
