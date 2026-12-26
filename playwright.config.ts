@@ -56,6 +56,7 @@ export default defineConfig({
         /(hardening|link-semantics)\.spec\.ts/,
         /demo-navigation\.spec\.ts/,
         /lesson-agenda\.spec\.ts/,
+        /review-attributes\.spec\.ts/,
       ],
     },
     {
