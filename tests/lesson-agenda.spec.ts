@@ -224,6 +224,19 @@ test("volledig rooster, invalopdracht, wijzigingen en idempotente voorbeeldsync"
     expect(calendar).toContain(
       `DTSTART;TZID=Europe/Amsterdam:${tomorrow.replaceAll("-", "")}T091500`,
     );
+
+    // Een gestopte zoekopdracht legt geen oude tijd meer vast.
+    await page.goto(detailUrl);
+    await expect(page.getByRole("main")).toContainText("De opdracht geldt nog voor");
+    expect((await owner.rpc("stop_job_search", {
+      p_job: linked.data![0].job_id, p_reason: "no_longer_needed",
+    })).error).toBeNull();
+    await page.reload();
+    await expect(page.getByRole("main")).toContainText("De invalopdracht is gestopt.");
+    await expect(page.getByRole("main")).not.toContainText("De opdracht geldt nog voor");
+    await page.goto(`/agenda?lesson=${lessonId}`);
+    await expect(updatedLink).toContainText("Gesloten");
+    await expect(updatedLink).not.toContainText("Tijd controleren");
     await page.goto(`/agenda?location=${noord}`);
     await expect(
       page.getByRole("link").filter({ hasText: "Pilot Circuittraining" }),

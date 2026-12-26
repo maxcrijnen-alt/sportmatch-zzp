@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Page, PageHeader } from "@/components/ui/page";
 import { getOrgContext } from "@/lib/org/context";
-import { getScheduledLesson, scheduledLessonState, lessonTimeChanged } from "@/lib/agenda/lessons";
+import { getScheduledLesson, scheduledLessonState, lessonTimeChanged, replacementEnded } from "@/lib/agenda/lessons";
 import { createClient } from "@/lib/supabase/server";
 import { hasRemainingLesson } from "@/lib/jobs/schedule";
 
@@ -147,12 +147,14 @@ export default async function LessonPage({
       {changed ? (
         <Alert variant="warning">
           <AlertDescription>
-            Het rooster is gewijzigd na plaatsing van de invalopdracht.
-            Controleer de opdracht en stem wijzigingen af met de instructeur.
-            Gepubliceerde afspraken zijn behouden.
+            Het rooster is gewijzigd na plaatsing van de invalopdracht.{" "}
+            {replacementEnded(lesson)
+              ? `De invalopdracht is ${original?.status === "cancelled" ? "geannuleerd" : "gestopt"}. Voor deze les is geen vervanging bevestigd.`
+              : "Controleer de opdracht en stem wijzigingen af met de instructeur. Gepubliceerde afspraken zijn behouden."}
             {original && lessonTimeChanged(lesson) ? (
               <span className="mt-1 block font-medium">
-                De opdracht geldt nog voor {original.starts_on.split("-").reverse().join("-")} van{" "}
+                {original.status === "completed" ? "De afgeronde opdracht was op" : "De opdracht geldt nog voor"}{" "}
+                {original.starts_on.split("-").reverse().join("-")} van{" "}
                 {original.start_time.slice(0, 5)} tot {original.end_time.slice(0, 5)}.
                 Voor de nieuwe tijd is geen vervanging bevestigd.
               </span>

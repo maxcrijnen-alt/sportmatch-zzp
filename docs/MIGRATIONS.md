@@ -16,6 +16,11 @@ een rechtenfout krijgen. Plan daarom app en database samen met een getest
 herstelpad dat de privékolom afgeschermd houdt. Geen automatische terugzetting
 van rechten. Vraag afzonderlijk akkoord voor de externe migratie en de release.
 
+`20261226153000_serialize_job_closing.sql` volgt daarna. Deze versie vervangt
+alleen `stop_job_search`, `complete_job` en `cancel_confirmed_job`, zodat ze de
+opdracht vergrendelen. Rechten en appcontract blijven gelijk. De app hoeft
+hiervoor niet gelijktijdig te worden uitgerold.
+
 ## Historische uitgangssituatie
 
 Het bestaande Supabase-project `fdlhhkwemjbctsmgwgvt` bevat het schema uit

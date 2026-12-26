@@ -125,9 +125,15 @@ export function scheduledLessonState(lesson: ScheduledLesson) {
   );
 }
 
+/** Een gestopte of geannuleerde opdracht legt geen afspraak meer vast. */
+export function replacementEnded(lesson: ScheduledLesson) {
+  const status = lesson.replacement?.job.status;
+  return status === "closed" || status === "cancelled";
+}
+
 export function lessonTimeChanged(lesson: ScheduledLesson) {
   const job = lesson.replacement?.job;
-  return !!job && (
+  return !!job && !replacementEnded(lesson) && (
     job.starts_on !== lesson.starts_on ||
     job.start_time !== lesson.start_time ||
     job.end_time !== lesson.end_time
