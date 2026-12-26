@@ -23,6 +23,7 @@ export interface CandidateSearchRow {
   completed_count: number;
   reliability_score: number | string | null;
   in_pool: boolean;
+  is_connected: boolean;
   worked_before: boolean;
   pending_application_job_id: string | null;
   invited_pending: boolean;
@@ -53,6 +54,9 @@ export interface Candidate {
   completedCount: number;
   /** `null` zonder bevestigde opdrachten; nooit 0. */
   reliability: number | null;
+  /** Connectie van deze sportschool; staat standaard bovenaan. */
+  isConnected: boolean;
+  /** Connectie die ook poule-uitnodigingen krijgt. */
   inPool: boolean;
   workedBefore: boolean;
   pendingApplicationJobId: string | null;
@@ -121,6 +125,7 @@ export async function searchCandidates(
       reviewCount: Number(row.review_count),
       completedCount: Number(row.completed_count),
       reliability: toNumber(row.reliability_score),
+      isConnected: row.is_connected,
       inPool: row.in_pool,
       workedBefore: row.worked_before,
       pendingApplicationJobId: row.pending_application_job_id,
@@ -152,6 +157,9 @@ export interface ApplicantSummary {
   completedCount: number;
   /** `null` zonder bevestigde opdrachten; nooit 0. */
   reliability: number | null;
+  /** Connectie van deze sportschool; staat standaard bovenaan. */
+  isConnected: boolean;
+  /** Connectie die ook poule-uitnodigingen krijgt. */
   inPool: boolean;
 }
 
@@ -164,6 +172,7 @@ interface ApplicantSummaryRow {
   completed_count: number;
   reliability_score: number | string | null;
   in_pool: boolean;
+  is_connected: boolean;
 }
 
 /**
@@ -194,6 +203,7 @@ export async function getApplicantSummaries(
       reviewCount: Number(row.review_count),
       completedCount: Number(row.completed_count),
       reliability: toNumber(row.reliability_score),
+      isConnected: row.is_connected,
       inPool: row.in_pool,
     });
   }

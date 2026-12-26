@@ -93,6 +93,7 @@ do $$ begin
     raise exception 'FAIL: anonymous execute or unsafe search_path';
   end if;
   if exists(select 1 from pg_proc where oid in ('public.set_instructor_connection(uuid,uuid,boolean)'::regprocedure,
+        'public.change_instructor_connection(uuid,uuid,text)'::regprocedure,
         'public.invite_connected_instructors(uuid,text)'::regprocedure) and prosecdef) then
     raise exception 'FAIL: pool RPC stopped being SECURITY INVOKER';
   end if;

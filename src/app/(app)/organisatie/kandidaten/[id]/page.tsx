@@ -121,12 +121,13 @@ export default async function CandidateProfilePage({
     orgContext && sessionProfile.role === "organization"
       ? await supabase
           .from("organization_instructor_connections")
-          .select("instructor_id")
+          .select("in_pool")
           .eq("organization_id", orgContext.organization.id)
           .eq("instructor_id", instructorId)
           .maybeSingle()
       : null;
   const isConnected = Boolean(connectionResult?.data);
+  const isInPool = connectionResult?.data?.in_pool === true;
 
   const sportIds = (sportsResult.data ?? []).map((item) => item.sport_id as string);
   const lessonTypeIds = (lessonTypesResult.data ?? []).map(
@@ -255,10 +256,9 @@ export default async function CandidateProfilePage({
             ) : null}
             {!isOwnPreview && orgContext && sessionProfile.role === "organization" ? (
               <ConnectionButton
-                expanded
                 initialConnected={isConnected}
+                initialInPool={isInPool}
                 instructorId={instructorId}
-                key={`${instructorId}-${isConnected}`}
               />
             ) : null}
           </div>

@@ -43,7 +43,7 @@ returns setof record language plpgsql security invoker set search_path = '' as $
 begin
   return query execute
     'select user_id, full_name, avg_rating, review_count, reliability_score, years_experience,
-            distance_km, match_job_id, match_score, availability, in_pool, worked_before,
+            distance_km, match_job_id, match_score, availability, in_pool, is_connected, worked_before,
             pending_application_job_id, invited_pending, applied_to_action_job,
             invited_to_action_job, has_valid_vog, total_count, page_offset
      from public.search_organization_candidates(
@@ -68,7 +68,7 @@ grant execute on function pg_temp.search(jsonb) to authenticated;
 create type pg_temp.row_t as (
   user_id uuid, full_name text, avg_rating numeric, review_count bigint,
   reliability_score numeric, years_experience integer, distance_km numeric,
-  match_job_id uuid, match_score integer, availability text, in_pool boolean,
+  match_job_id uuid, match_score integer, availability text, in_pool boolean, is_connected boolean,
   worked_before boolean, pending_application_job_id uuid, invited_pending boolean,
   applied_to_action_job boolean, invited_to_action_job boolean, has_valid_vog boolean,
   total_count bigint, page_offset integer
@@ -80,7 +80,7 @@ returns setof pg_temp.row_t language sql security invoker set search_path = '' a
   select * from pg_temp.search(args) as r(
     user_id uuid, full_name text, avg_rating numeric, review_count bigint,
     reliability_score numeric, years_experience integer, distance_km numeric,
-    match_job_id uuid, match_score integer, availability text, in_pool boolean,
+    match_job_id uuid, match_score integer, availability text, in_pool boolean, is_connected boolean,
     worked_before boolean, pending_application_job_id uuid, invited_pending boolean,
     applied_to_action_job boolean, invited_to_action_job boolean, has_valid_vog boolean,
     total_count bigint, page_offset integer);
@@ -526,11 +526,15 @@ begin
     (select full_name from pg_temp.s(jsonb_build_object('sort', 'distance', 'limit', 1, 'offset', pg_temp.total() - 1)))
       = 'Nieuwe Kandidaat', 'unknown distance not sorted last');
   perform pg_temp.check(not exists (
-      select 1 from (select match_score, lag(match_score) over (order by ordinality) prev,
-                            bool_or(match_score is null) over (order by ordinality rows between unbounded preceding and 1 preceding) null_seen
+      select 1 from (select match_score, lag(match_score) over (partition by is_connected order by ordinality) prev,
+                            bool_or(match_score is null) over (partition by is_connected order by ordinality rows between unbounded preceding and 1 preceding) null_seen
                      from pg_temp.s(jsonb_build_object('job', v_job, 'limit', 50)) with ordinality) x
       where (x.match_score is not null and x.null_seen) or x.match_score > x.prev),
     'match sort not descending with non-matching last');
+  -- Connections come first in the default order only (three in this fixture).
+  perform pg_temp.check(
+    (select array_agg(ordinality order by ordinality) from pg_temp.s(jsonb_build_object('job', v_job, 'limit', 50)) with ordinality
+     where is_connected) = array[1, 2, 3]::bigint[], 'connections are not listed first');
   -- Ties: name, then id. Bulk instructors share most values.
   perform pg_temp.check(
     (select array_agg(full_name order by ordinality) from pg_temp.s('{"q": "Bulk 00", "sort": "rating"}') with ordinality)

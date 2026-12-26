@@ -408,6 +408,20 @@ test("kandidaten zoeken, filteren, sorteren, pagineren en uitnodigen over de vol
     await expect(page.getByRole("searchbox")).toHaveValue(prefix);
     await expect(results.getByRole("combobox", { name: "Sorteren" })).toHaveValue("ervaring");
 
+    // Connecting on page 2 moves someone to page 1; until the next visit the
+    // card stays in place and shows the new state, including the mark.
+    await page.goto(q("&pagina=2"));
+    const connectedName = await cards.first().getByRole("heading", { level: 3 }).innerText();
+    await expect(cards.first().getByTestId("connected-mark")).toBeHidden();
+    await cards.first().getByRole("button", { name: "Connectie maken" }).click();
+    await expect(cards.first().getByTestId("connected-mark")).toBeVisible();
+    await expect(cards.first().getByRole("heading", { level: 3 })).toHaveText(connectedName);
+    await page.goto(q());
+    await expect(cards.first().getByRole("heading", { level: 3 })).toHaveText(connectedName);
+    await expect(cards.first().getByTestId("connected-mark")).toBeVisible();
+    await cards.first().getByRole("button", { name: "Connectie verwijderen" }).click();
+    await expect(cards.first().getByTestId("connected-mark")).toBeHidden();
+
     // Relation quick filters, including an empty pool.
     await page.goto(q());
     await results.getByRole("link", { name: "Eerder mee samengewerkt", exact: true }).click();
@@ -503,7 +517,7 @@ test("kandidaten zoeken, filteren, sorteren, pagineren en uitnodigen over de vol
       await expect(row.getByText("5,0", { exact: true })).toBeVisible();
       await expect(row.getByText("(1)", { exact: true })).toBeVisible();
       await expect(row.getByText("100%", { exact: true })).toBeVisible();
-      await expect(row.getByRole("button", { name: "Toevoegen aan poule" })).toBeVisible();
+      await expect(row.getByRole("button", { name: "Connectie maken" })).toBeVisible();
     }
     // Second-to-last page: the pool member is shown as in the pool, others not;
     // no reviews means "Eerste klus" and "Nieuw", never 0.

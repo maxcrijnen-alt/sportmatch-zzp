@@ -51,6 +51,16 @@ zelf is geen leesrecht. Voer hem uit vóór de app: zonder deze kolom mislukken
 het opslaan van het instructeursprofiel en het starten van een demo. De vorige
 app blijft op het nieuwe schema werken. Vraag vooraf afzonderlijk akkoord.
 
+`20261226200000_connections_and_pool.sql` volgt daarna en maakt van connectie
+en poule twee stappen. `organization_instructor_connections` krijgt de kolom
+`in_pool`; alle bestaande rijen blijven in de poule. Nieuw is
+`change_instructor_connection`. `search_organization_candidates` en
+`organization_applicant_summaries` worden opnieuw aangemaakt met de extra kolom
+`is_connected`; doelgroep en rechten blijven gelijk. Voer hem uit vóór de app:
+zonder deze versie werken de knoppen en het filter Connecties niet. De vorige
+app blijft op het nieuwe schema werken, maar behandelt opslaan als toevoegen
+aan de poule en verwijderen als verbreken. Vraag vooraf afzonderlijk akkoord.
+
 ## Historische uitgangssituatie
 
 Het bestaande Supabase-project `fdlhhkwemjbctsmgwgvt` bevat het schema uit

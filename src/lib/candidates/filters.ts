@@ -30,6 +30,7 @@ export const AVAILABILITY_FILTERS = {
 export type AvailabilityFilter = keyof typeof AVAILABILITY_FILTERS;
 
 export const RELATION_FILTERS = {
+  connecties: { label: "Connecties", rpc: "connected" },
   poule: { label: "Mijn poule", rpc: "pool" },
   samengewerkt: { label: "Eerder mee samengewerkt", rpc: "worked" },
   gereageerd: { label: "Heeft gereageerd", rpc: "applied" },

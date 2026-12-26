@@ -56,7 +56,7 @@ export default defineConfig({
       use: { ...devices["Pixel 7"] },
       testMatch: [
         /(public|pilot|auth|auth-confirm|registration|membership|instructor-privacy|candidate-discovery)\.spec\.ts/,
-        /(hardening|link-semantics|overview)\.spec\.ts/,
+        /(hardening|link-semantics|overview|connections)\.spec\.ts/,
         /notification-email\.spec\.ts/,
         /demo-navigation\.spec\.ts/,
         /lesson-agenda\.spec\.ts/,

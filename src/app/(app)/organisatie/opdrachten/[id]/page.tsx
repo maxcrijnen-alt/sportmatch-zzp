@@ -171,6 +171,7 @@ export default async function OrganisatieOpdrachtDetailPage({
           .from("organization_instructor_connections")
           .select("id", { count: "exact", head: true })
           .eq("organization_id", orgContext.organization.id)
+          .eq("in_pool", true)
       : Promise.resolve({ data: [], count: 0 }),
     accepting
       ? supabase.from("job_invitations")
