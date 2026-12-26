@@ -1,11 +1,12 @@
+import { setTimeout as wait } from "node:timers/promises";
 import { after } from "next/server";
 import { buildNotificationEmail } from "@/lib/email/notification-email";
-import { getEmailConfig, sendEmail } from "@/lib/email/send";
+import { getEmailConfig, sendEmail, type EmailMessage } from "@/lib/email/send";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const BATCH_SIZE = 20;
 const MAX_BATCHES = 5;
-const MAX_ATTEMPTS = 5;
+const MAX_RATE_LIMIT_WAITS = 3;
 
 interface ClaimedEmail {
   notification_id: string;
@@ -15,6 +16,19 @@ interface ClaimedEmail {
   body: string;
   href: string;
   attempts: number;
+}
+
+async function sendWithinRateLimit(
+  config: NonNullable<ReturnType<typeof getEmailConfig>>,
+  message: EmailMessage,
+) {
+  let outcome = await sendEmail(config, message);
+  for (let waits = 0; waits < MAX_RATE_LIMIT_WAITS; waits += 1) {
+    if (outcome.ok || outcome.reason !== "rate_limited") break;
+    await wait(outcome.retryAfterMs);
+    outcome = await sendEmail(config, message);
+  }
+  return outcome;
 }
 
 /**
@@ -43,7 +57,7 @@ export async function deliverNotificationEmails() {
 
     const emails = (data as ClaimedEmail[] | null) ?? [];
     for (const [index, email] of emails.entries()) {
-      const outcome = await sendEmail(config, {
+      const outcome = await sendWithinRateLimit(config, {
         to: email.recipient,
         idempotencyKey: `notification-${email.notification_id}`,
         ...buildNotificationEmail({
@@ -65,7 +79,7 @@ export async function deliverNotificationEmails() {
       result.failed += 1;
       console.error(`[email] verzenden mislukt: ${outcome.reason} ${outcome.code}`);
 
-      if (outcome.reason === "blocked") {
+      if (outcome.reason !== "temporary") {
         // Ligt niet aan deze mails: geef de poging terug en stop.
         for (const waiting of emails.slice(index)) {
           await update(waiting.notification_id, {
@@ -75,10 +89,7 @@ export async function deliverNotificationEmails() {
         return result;
       }
 
-      const giveUp = outcome.reason === "rejected" || email.attempts >= MAX_ATTEMPTS;
-      await update(email.notification_id, {
-        last_error: outcome.code, ...(giveUp ? { status: "failed" } : {}),
-      });
+      await update(email.notification_id, { last_error: outcome.code });
     }
 
     if (emails.length < BATCH_SIZE) break;

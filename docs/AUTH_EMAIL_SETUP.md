@@ -118,13 +118,16 @@ document of chatbericht) zet een databasetrigger een rij in
 `notification_emails`. De app verstuurt die direct na de actie.
 
 - Een mislukte mail houdt de boeking niet tegen. De volgende actie van een
-  willekeurige gebruiker of het dagelijkse onderhoud probeert het opnieuw, tot
-  vijf pogingen en hooguit 24 uur na de melding.
+  willekeurige gebruiker of het dagelijkse onderhoud probeert het opnieuw, met
+  steeds langere tussenpozen, tot 24 uur na de melding.
+- Bij te veel verzoeken per seconde wacht de verzending even en gaat dan door.
+  Bij een bereikt quotum of een geweigerde sleutel stopt de ronde.
 - Iedere melding heeft een vaste sleutel, die Resend 24 uur onthoudt. Een
   herhaalde poging levert zo geen tweede mail op.
 - Het adres komt uit Supabase Auth, niet uit het zelf aanpasbare profiel.
 - Demo-accounts krijgen nooit mail. Al gelezen meldingen worden overgeslagen.
-- Een gesprek geeft hooguit één mail per uur, zonder de tekst van het bericht.
+- Een gesprek geeft hooguit één mail per uur zolang de vorige melding ongelezen
+  is, zonder de tekst van het bericht.
 - Gebruikers zetten de mails uit bij Instellingen. Die knop verschijnt pas als
   de verzending is ingesteld.
 
@@ -132,13 +135,17 @@ Activeren, na akkoord van de eigenaar en in deze volgorde:
 
 1. Voer migration `20261226170000_notification_emails.sql` uit volgens
    [MIGRATIONS.md](MIGRATIONS.md). Bestaande meldingen worden niet nagemaild.
-2. Maak een tweede Resend-sleutel met alleen Sending access.
-3. Zet in Vercel (alleen Production): `EMAIL_PROVIDER=resend`,
+2. Zet **Confirm email** in Supabase aan, na de acceptatie hieronder. Doe dit
+   altijd vóór stap 4: zonder bevestiging kan iemand zich aanmelden met het
+   adres van een ander, die dan mail krijgt. Accounts van vóór dat moment staan
+   in Auth ook als bevestigd. Controleer die apart met de eigenaar.
+3. Maak een tweede Resend-sleutel met alleen Sending access.
+4. Zet in Vercel (alleen Production): `EMAIL_PROVIDER=resend`,
    `RESEND_API_KEY`, `EMAIL_FROM` (bijvoorbeeld
    `SportMatch <meldingen@auth.JOUW-DOMEIN>`) en `NEXT_PUBLIC_APP_URL`.
    Ontbreekt er één, dan verstuurt de app niets. Meldingen van de laatste
    24 uur vóór activering kunnen direct alsnog worden gemaild.
-4. Deploy opnieuw en test met eigen testaccounts.
+5. Deploy opnieuw en test met eigen testaccounts.
 
 Terugzetten: `EMAIL_PROVIDER=log` en opnieuw deployen stopt alle meldingsmails.
 Meldingen in de app blijven werken.

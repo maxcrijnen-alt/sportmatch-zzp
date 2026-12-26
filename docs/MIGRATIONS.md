@@ -22,8 +22,8 @@ opdracht vergrendelen. Rechten en appcontract blijven gelijk. De app hoeft
 hiervoor niet gelijktijdig te worden uitgerold.
 
 `20261226170000_notification_emails.sql` voegt twee tabellen, een trigger op
-`notifications` en een serverfunctie toe. Bestaande objecten en rechten blijven
-gelijk. App en migration mogen los van elkaar worden uitgerold zolang
+`notifications` en een serverfunctie toe. Gebruikers mogen van een melding
+voortaan alleen `read_at` wijzigen; de app gebruikte al niets anders. App en migration mogen los van elkaar worden uitgerold zolang
 `EMAIL_PROVIDER` niet op `resend` staat; zet die pas om als beide live zijn.
 
 ## Historische uitgangssituatie

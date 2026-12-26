@@ -48,6 +48,14 @@ update public.notification_preferences set email_enabled=true;
 -- Anna wijzigt haar profieladres; mail mag daar nooit heen.
 update public.profiles set email='victim@elsewhere.test' where id=pg_temp.mail_id('anna');
 reset role;
+select pg_temp.check_mail(
+  has_column_privilege('authenticated','public.notifications','read_at','UPDATE')
+  and not has_column_privilege('authenticated','public.notifications','title','UPDATE')
+  and not has_column_privilege('authenticated','public.notifications','body','UPDATE')
+  and not has_column_privilege('authenticated','public.notifications','href','UPDATE')
+  and not has_column_privilege('authenticated','public.notifications','user_id','UPDATE')
+  and not has_column_privilege('anon','public.notifications','read_at','UPDATE'),
+  'notification content writable');
 select pg_temp.check_mail((select not email_enabled from public.notification_preferences where user_id=pg_temp.mail_id('bram')),'foreign preference changed');
 
 select pg_temp.mail_notify('direct','anna','invitation_received','/opdrachten/1');
@@ -66,7 +74,14 @@ select pg_temp.check_mail(
   and pg_temp.mail_status('chat-1')='pending' and pg_temp.mail_status('chat-other')='pending',
   'wrong notifications queued');
 
+-- Als gebruiker: gelezen markeren mag, de tekst van een wachtende mail wijzigen niet.
+set role authenticated;
 update public.notifications set read_at=now() where id=pg_temp.mail_id('read');
+do $$ begin
+  update public.notifications set title='herschreven' where id=pg_temp.mail_id('direct');
+  raise exception 'FAIL: queued mail content rewritten';
+exception when insufficient_privilege then null; end $$;
+reset role;
 update public.notification_emails set created_at=now()-interval '25 hours' where notification_id=pg_temp.mail_id('old');
 
 set role service_role;
@@ -80,6 +95,11 @@ select pg_temp.check_mail((select count(*)=0 from claimed_again),'mail claimed t
 select pg_temp.check_mail(
   pg_temp.mail_status('read')='skipped' and pg_temp.mail_status('old')='expired'
   and pg_temp.mail_status('unverified')='skipped','stale mail kept pending');
+
+-- Na het lezen geeft een nieuw bericht in hetzelfde gesprek weer een mail.
+update public.notifications set read_at=now() where id in (pg_temp.mail_id('chat-1'),pg_temp.mail_id('chat-2'));
+select pg_temp.mail_notify('chat-3','anna','chat_message','/berichten/1');
+select pg_temp.check_mail(pg_temp.mail_status('chat-3')='pending','message after reading not queued');
 
 -- Uitzetten geldt ook voor mail die al klaarstond.
 insert into public.notification_preferences(user_id,email_enabled) values (pg_temp.mail_id('anna'),false);

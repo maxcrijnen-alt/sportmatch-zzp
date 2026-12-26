@@ -67,7 +67,8 @@ test("reactie, gesprek, herkansing en uitzetten van meldingsmails", async ({ pag
     return { client, email, id };
   }
   const maintenance = () => request.get("/api/cron/onderhoud", { headers: { Authorization: "Bearer test-cron-secret" } });
-  const failWith = (status: number) => request.put(`${RESEND}/fail-with`, { data: { status } });
+  const failWith = (status: number, name?: string, times?: number) =>
+    request.put(`${RESEND}/fail-with`, { data: { status, name, times } });
   const schoolContext = await browser.newContext({ baseURL });
 
   try {
@@ -104,6 +105,8 @@ test("reactie, gesprek, herkansing en uitzetten van meldingsmails", async ({ pag
     await page.goto(`/login?next=/opdrachten/${job.data!.id}`);
     await login(page, teacher.email, password);
     await expect(page).toHaveURL(new RegExp(`/opdrachten/${job.data!.id}$`));
+    // Eén keer te snel: de verzending wacht even en gaat door zonder herkansing.
+    await failWith(429, "rate_limit_exceeded", 1);
     await page.getByRole("button", { name: "Ik ben beschikbaar", exact: false }).click();
     await expect(page.getByText("Status: In behandeling")).toBeVisible();
     await expect.poll(async () => (await mailbox(request, school.email)).messages.length).toBe(1);
@@ -122,7 +125,7 @@ test("reactie, gesprek, herkansing en uitzetten van meldingsmails", async ({ pag
     // Maildienst stuk: de chat werkt door en de mail wordt later één keer verstuurd.
     const chat = await admin.from("chats").select("id").eq("job_id", job.data!.id).single();
     expect(chat.error).toBeNull();
-    await failWith(500);
+    await failWith(400, "validation_error");
     await page.goto(`/berichten/${chat.data!.id}`);
     const send = async (body: string) => {
       await page.getByRole("textbox").fill(body);
@@ -130,14 +133,14 @@ test("reactie, gesprek, herkansing en uitzetten van meldingsmails", async ({ pag
       await expect(page.getByText(body)).toBeVisible();
     };
     await send(`Geheim ${nonce}`);
-    await expect.poll(async () => (await mailbox(request, school.email)).attempts.length).toBe(2);
+    await expect.poll(async () => (await mailbox(request, school.email)).attempts.length).toBe(3);
     expect((await mailbox(request, school.email)).messages).toHaveLength(1);
     await failWith(0);
     const queued = () => admin.from("notification_emails")
       .select("notification_id, attempts, last_error, notifications!inner(user_id)")
       .eq("notifications.user_id", school.id).eq("status", "pending");
     await expect.poll(async () => (await queued()).data?.map((row) => [row.attempts, row.last_error]))
-      .toEqual([[1, "500"]]);
+      .toEqual([[1, "400"]]);
     const pending = await queued();
     expect((await admin.from("notification_emails").update({ next_attempt_at: new Date(0).toISOString() })
       .eq("notification_id", pending.data![0].notification_id)).error).toBeNull();
@@ -145,14 +148,15 @@ test("reactie, gesprek, herkansing en uitzetten van meldingsmails", async ({ pag
     for (const run of runs) expect(run.status()).toBe(200);
     const retried = await mailbox(request, school.email);
     expect(retried.messages).toHaveLength(2);
-    expect(retried.attempts).toHaveLength(3);
-    expect(retried.attempts[2].key).toBe(retried.attempts[1].key);
+    expect(retried.attempts).toHaveLength(4);
+    expect(retried.attempts[1].key).toBe(retried.attempts[0].key);
+    expect(retried.attempts[3].key).toBe(retried.attempts[2].key);
     expect(JSON.stringify(retried.messages)).not.toContain(`Geheim ${nonce}`);
 
     // Vervolgberichten in hetzelfde gesprek geven niet telkens een mail.
     await send(`Vervolg ${nonce}`);
     await maintenance();
-    expect((await mailbox(request, school.email)).attempts).toHaveLength(3);
+    expect((await mailbox(request, school.email)).attempts).toHaveLength(4);
 
     // Uitzetten in Instellingen stopt alle meldingsmails; meldingen in de app blijven.
     await schoolPage.goto("/instellingen");
@@ -169,7 +173,7 @@ test("reactie, gesprek, herkansing en uitzetten van meldingsmails", async ({ pag
       .eq("user_id", school.id).eq("notification_type", "counteroffer_received");
     expect(inApp.data).toHaveLength(1);
     await maintenance();
-    expect((await mailbox(request, school.email)).attempts).toHaveLength(3);
+    expect((await mailbox(request, school.email)).attempts).toHaveLength(4);
   } finally {
     await failWith(0);
     await schoolContext.close();

@@ -57,9 +57,9 @@ export default defineConfig({
       testMatch: [
         /(public|pilot|auth|auth-confirm|registration|membership|instructor-privacy)\.spec\.ts/,
         /(hardening|link-semantics)\.spec\.ts/,
+        /notification-email\.spec\.ts/,
         /demo-navigation\.spec\.ts/,
         /lesson-agenda\.spec\.ts/,
-        /notification-email\.spec\.ts/,
       ],
     },
     {

@@ -15,11 +15,12 @@ export interface EmailMessage {
 export type EmailResult =
   | { ok: true }
   /**
-   * rejected: deze mail wordt nooit geaccepteerd;
    * temporary: deze mail later opnieuw proberen;
-   * blocked: account, sleutel of limiet; nu geen enkele mail meer proberen.
+   * rate_limited: te veel verzoeken per seconde, na retryAfterMs doorgaan;
+   * blocked: account, sleutel of quotum; nu geen enkele mail meer proberen.
    */
-  | { ok: false; reason: "rejected" | "temporary" | "blocked"; code: string };
+  | { ok: false; reason: "temporary" | "blocked"; code: string }
+  | { ok: false; reason: "rate_limited"; code: string; retryAfterMs: number };
 
 interface EmailConfig {
   apiKey: string;
@@ -78,11 +79,20 @@ export async function sendEmail(
   if (response.ok) return { ok: true };
 
   const code = String(response.status);
-  if ([401, 403, 429].includes(response.status)) {
+  if (response.status === 429) {
+    const error = (await response.json().catch(() => null)) as { name?: string } | null;
+    if (error?.name === "rate_limit_exceeded") {
+      const seconds = Number(response.headers.get("retry-after")) || 1;
+      return {
+        ok: false, reason: "rate_limited", code,
+        retryAfterMs: Math.min(Math.max(seconds, 1), 5) * 1000,
+      };
+    }
     return { ok: false, reason: "blocked", code };
   }
-  if (response.status === 409 || response.status >= 500) {
-    return { ok: false, reason: "temporary", code };
+  if (response.status === 401 || response.status === 403) {
+    return { ok: false, reason: "blocked", code };
   }
-  return { ok: false, reason: "rejected", code };
+  // Ook 400 en 422 kunnen aan de instellingen liggen, dus geef nooit direct op.
+  return { ok: false, reason: "temporary", code };
 }

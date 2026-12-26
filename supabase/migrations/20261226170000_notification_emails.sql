@@ -1,5 +1,8 @@
--- E-mail bij boekingsmeldingen. Alleen toevoegingen: bestaande tabellen,
--- functies, rechten en meldingen blijven ongewijzigd en worden niet nagemaild.
+-- E-mail bij boekingsmeldingen. Bestaande meldingen worden niet nagemaild.
+
+-- Gebruikers markeren meldingen alleen als gelezen; de inhoud ligt vast.
+revoke update on public.notifications from anon, authenticated;
+grant update (read_at) on public.notifications to authenticated;
 
 create table public.notification_preferences (
   user_id uuid primary key references public.profiles (id) on delete cascade,
@@ -24,7 +27,7 @@ create policy "eigen e-mailvoorkeur wijzigen" on public.notification_preferences
 create table public.notification_emails (
   notification_id uuid primary key references public.notifications (id) on delete cascade,
   status text not null default 'pending'
-    check (status in ('pending', 'sent', 'skipped', 'failed', 'expired')),
+    check (status in ('pending', 'sent', 'skipped', 'expired')),
   attempts integer not null default 0,
   next_attempt_at timestamptz not null default now(),
   last_error text,
@@ -66,7 +69,7 @@ begin
     return new;
   end if;
 
-  -- Een lopend gesprek geeft hooguit één e-mail per uur.
+  -- Hooguit één e-mail per uur per gesprek, zolang de vorige melding ongelezen is.
   if new.notification_type = 'chat_message' and exists (
     select 1
     from public.notifications n
@@ -74,6 +77,7 @@ begin
     where n.user_id = new.user_id
       and n.notification_type = 'chat_message'
       and n.href = new.href
+      and n.read_at is null
       and e.status in ('pending', 'sent')
       and e.created_at > now() - interval '1 hour'
   ) then

@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 const port = Number(process.argv[2]);
 const messages = [];
 const attempts = [];
-let failWith = 0;
+let failure = null;
 
 createServer(async (request, response) => {
   const url = new URL(request.url, `http://127.0.0.1:${port}`);
@@ -20,13 +20,17 @@ createServer(async (request, response) => {
     const key = request.headers["idempotency-key"];
     attempts.push({ to: body.to, key });
     if (request.headers.authorization !== "Bearer test-resend-key") return reply(401, {});
-    if (failWith) return reply(failWith, {});
+    if (failure) {
+      const { status, name, times } = failure;
+      if (times) failure = times > 1 ? { ...failure, times: times - 1 } : null;
+      return reply(status, { name });
+    }
     // Net als Resend: dezelfde sleutel levert geen tweede mail op.
     if (!messages.some((message) => message.key === key)) messages.push({ ...body, key });
     return reply(200, { id: key });
   }
   if (request.method === "PUT" && url.pathname === "/fail-with") {
-    failWith = body.status;
+    failure = body.status ? body : null;
     return reply(200, {});
   }
   if (url.pathname === "/test/messages") {
