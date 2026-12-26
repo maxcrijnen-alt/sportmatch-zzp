@@ -19,6 +19,11 @@ export const jobTypeLabels: Record<JobType, string> = {
   permanent: "Vaste vacature",
 };
 
+/** Soort opdracht, alleen als die afwijkt van een gewone eenmalige les. */
+export function notableJobTypeLabel(type: JobType): string | undefined {
+  return type === "one_time" ? undefined : jobTypeLabels[type];
+}
+
 export const jobStatusLabels: Record<JobStatus, string> = {
   open: "Open",
   confirmed: "Bevestigd",

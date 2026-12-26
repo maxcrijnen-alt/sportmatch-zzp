@@ -26,7 +26,7 @@ import { openJobAgendaEvents } from "@/lib/agenda/open-jobs";
 import { firstUpcomingDate } from "@/lib/agenda/start-date";
 import { sportMatchAgendaProvider } from "@/lib/agenda/sportmatch-provider";
 import { getSessionProfile } from "@/lib/auth/session";
-import { deriveInstructorState } from "@/lib/jobs/instructor-state";
+import { deriveInstructorState, ownAgreements } from "@/lib/jobs/instructor-state";
 import { jobTypeLabels } from "@/lib/labels";
 import { fetchOpenJobsWithMatches } from "@/lib/jobs/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -107,12 +107,6 @@ export default async function OpdrachtenPage({
         | { job_id: string; status: ApplicationStatus }[]
         | null) ?? []
     ).map((application) => [application.job_id, application.status]),
-  );
-  // Gekozen door de sportschool, maar nog niet zelf bevestigd.
-  const selectedJobIds = new Set(
-    agendaEvents
-      .filter((event) => event.state === "planned")
-      .map((event) => event.jobId),
   );
   const ownJobIds = new Set(agendaEvents.map((event) => event.jobId));
 
@@ -373,7 +367,7 @@ export default async function OpdrachtenPage({
                     ? deriveInstructorState({
                         jobStatus: job.status,
                         applicationStatus,
-                        selected: selectedJobIds.has(job.id),
+                        ...ownAgreements(agendaEvents, job.id),
                       })
                     : undefined
                 }

@@ -1,4 +1,4 @@
-import type { AgendaEventState } from "@/lib/agenda/types";
+import type { AgendaEvent, AgendaEventState } from "@/lib/agenda/types";
 import type { ApplicationStatus, JobStatus } from "@/types/database";
 
 /** Dezelfde statussen, verwoord vanuit de instructeur. */
@@ -7,6 +7,24 @@ export const instructorStateLabels: Partial<Record<AgendaEventState, string>> = 
   action_required: "In behandeling",
   planned: "Bevestig nu",
 };
+
+/**
+ * Afspraken van de instructeur per opdracht. Eén bevestigde les telt voor de
+ * hele opdracht, ook als andere lessen in hetzelfde blok nog open zijn.
+ */
+export function ownAgreements(
+  events: readonly Pick<AgendaEvent, "jobId" | "state">[],
+  jobId: string,
+): { selected: boolean; confirmed: boolean } {
+  const states = events
+    .filter((event) => event.jobId === jobId)
+    .map((event) => event.state);
+  return {
+    // Gekozen door de sportschool, maar nog niet zelf bevestigd.
+    selected: states.includes("planned"),
+    confirmed: states.includes("confirmed"),
+  };
+}
 
 /**
  * Status van een opdracht voor één instructeur. Zegt alleen iets over de eigen

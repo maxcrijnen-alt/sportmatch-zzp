@@ -14,7 +14,7 @@ import { Card } from "@/components/ui/card";
 import { DateBadge } from "@/components/ui/date-badge";
 import { JobStatusIndicator } from "@/components/jobs/job-status-indicator";
 import type { AgendaEventState } from "@/lib/agenda/types";
-import { formatShortDate, formatTime, jobTypeLabels } from "@/lib/labels";
+import { formatShortDate, formatTime, notableJobTypeLabel } from "@/lib/labels";
 import { describePay, type JobWithRelations } from "@/lib/jobs/queries";
 import type { OpenJobMatch } from "@/types/database";
 
@@ -37,6 +37,7 @@ export function JobCard({
   status?: { state: AgendaEventState; label?: string };
 }) {
   const isUrgent = job.job_type === "urgent_substitute";
+  const typeLabel = notableJobTypeLabel(job.job_type);
   const hasWarnings =
     match &&
     (match.within_travel_distance === false ||
@@ -58,10 +59,10 @@ export function JobCard({
             {status ? (
               <JobStatusIndicator label={status.label} size="sm" state={status.state} />
             ) : null}
-            {isUrgent ? (
-              <Badge variant="destructive">
-                <Zap className="h-3 w-3" />
-                {jobTypeLabels[job.job_type]}
+            {typeLabel ? (
+              <Badge variant={isUrgent ? "destructive" : "secondary"}>
+                {isUrgent ? <Zap className="h-3 w-3" /> : null}
+                {typeLabel}
               </Badge>
             ) : null}
             {lessonLabel ? <Badge variant="default">{lessonLabel}</Badge> : null}

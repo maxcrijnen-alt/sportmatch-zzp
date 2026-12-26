@@ -454,9 +454,9 @@ export default async function OpdrachtDetailPage({
         <Card className="border-primary">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Je bent uitgenodigd!</CardTitle>
-            <CardDescription>
-              {invitation.message}
-            </CardDescription>
+            {invitation.message ? (
+              <CardDescription>{invitation.message}</CardDescription>
+            ) : null}
           </CardHeader>
           <CardContent className="flex gap-2 pt-0">
             <RespondInvitationForm id={invitation.id} />

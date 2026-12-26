@@ -230,12 +230,17 @@ function EventCard({
           </span>
         <span
           className={cn(
-            "mt-0.5 line-clamp-2 block text-xs font-medium leading-4 text-foreground group-hover:text-primary",
+            "mt-0.5 line-clamp-2 block break-words text-xs font-medium leading-4 text-foreground group-hover:text-primary",
             cancelled && "line-through",
           )}
         >
           {event.title}
         </span>
+        {event.jobTypeLabel ? (
+          <span className="mt-0.5 block text-[11px] font-medium leading-4 text-muted-foreground">
+            {event.jobTypeLabel}
+          </span>
+        ) : null}
         <span className="mt-1 block text-[11px] leading-4">
           <PersonLine event={event} role={role} />
         </span>
@@ -306,6 +311,9 @@ function EventCard({
             size="sm"
             state={event.state}
           />
+          {event.jobTypeLabel ? (
+            <span className="font-medium text-foreground">{event.jobTypeLabel}</span>
+          ) : null}
           <span
             className={cn(
               "inline-flex items-center gap-1",
@@ -360,7 +368,9 @@ function EventAction({
   if (!event.action) return null;
   return (
     <Link
-      aria-label={`${event.action.label}: ${event.title}, ${format(parseISO(event.date), "d MMMM", { locale: nl })}`}
+      aria-label={`${event.action.label}: ${event.title}, ${format(parseISO(event.date), "d MMMM", { locale: nl })}${
+        event.jobTypeLabel ? ` (${event.jobTypeLabel})` : ""
+      }`}
       className={cn(buttonVariants({ size: "sm" }), className)}
       href={event.action.href}
     >

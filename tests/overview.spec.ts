@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openJobAgendaEvents } from "@/lib/agenda/open-jobs";
 import { firstUpcomingDate } from "@/lib/agenda/start-date";
-import { deriveInstructorState } from "@/lib/jobs/instructor-state";
+import { deriveInstructorState, ownAgreements } from "@/lib/jobs/instructor-state";
 import type { JobWithRelations } from "@/lib/jobs/queries";
 import { formatShortDate } from "@/lib/labels";
 import { filterAndSortReviews, parseReviewFilters } from "@/lib/reviews/filter";
@@ -31,6 +31,7 @@ const job = {
   start_time: "10:00:00",
   end_time: "11:00:00",
   recurrence: { interval_weeks: 1, ends_on: null, occurrence_count: 3 },
+  job_type: "recurring",
   pay_type: "fixed",
   pay_amount_cents: 5000,
 } as unknown as JobWithRelations;
@@ -52,6 +53,49 @@ test("instructeursstatus volgt alleen de eigen reactie", () => {
       label ? { state, label } : { state },
     );
   }
+});
+
+test("één bevestigde les in een open blok telt als bevestigd", () => {
+  const events = [
+    { jobId: "blok", state: "confirmed" },
+    { jobId: "blok", state: "planned" },
+    { jobId: "ander", state: "planned" },
+  ] as const;
+  const own = ownAgreements(events, "blok");
+  expect(own).toEqual({ selected: true, confirmed: true });
+  expect(
+    deriveInstructorState({ jobStatus: "open", applicationStatus: "pending", ...own }),
+  ).toEqual({ state: "confirmed" });
+  expect(ownAgreements(events, "ander")).toEqual({ selected: true, confirmed: false });
+  expect(ownAgreements(events, "leeg")).toEqual({ selected: false, confirmed: false });
+});
+
+test("soort opdracht staat erbij als die niet eenmalig is", () => {
+  const now = new Date("2026-10-20T10:00:00Z");
+  const label = (job_type: string) =>
+    openJobAgendaEvents([{ ...job, job_type } as JobWithRelations], new Map(), now)[0].jobTypeLabel;
+  expect(label("recurring")).toBe("Terugkerende opdracht");
+  expect(label("permanent")).toBe("Vaste vacature");
+  expect(label("temporary")).toBe("Tijdelijke functie");
+  expect(label("urgent_substitute")).toBe("Spoed-inval");
+  expect(label("one_time")).toBeUndefined();
+});
+
+test("instructeur ziet het soort opdracht in de lijst en in de week", async ({ page }) => {
+  needsDemo();
+  await startDemo(page, "instructeur");
+  for (const path of ["/opdrachten?weergave=alles", "/opdrachten?weergave=alles&toon=week"]) {
+    await page.goto(path);
+    await expect(
+      page.getByRole("main").getByText("Terugkerende opdracht", { exact: true })
+        .filter({ visible: true }).first(),
+    ).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  }
+  await expect(
+    page.getByRole("link", { name: /^Aanmelden: .+ \(Terugkerende opdracht\)$/ })
+      .filter({ visible: true }).first(),
+  ).toBeVisible();
 });
 
 test("weekoverzicht toont resterende lessen, ook na de wintertijdwissel", () => {
@@ -134,7 +178,8 @@ test("filters blijven behouden bij wisselen tussen lijst en week", async ({ page
   needsDemo();
   await startDemo(page, "instructeur");
   await page.goto("/opdrachten?weergave=alles&maxkm=40");
-  await expect(page.getByLabel("Max. km")).toBeVisible();
+  await expect(page.getByLabel("Max. afstand")).toBeVisible();
+  await expect(page.getByLabel("Max. afstand")).toHaveValue("40");
   await page.getByRole("link", { name: "Week", exact: true }).click();
   await page.waitForURL(/toon=week/);
   expect(new URL(page.url()).search).toContain("maxkm=40");

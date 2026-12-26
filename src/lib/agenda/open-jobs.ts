@@ -2,6 +2,7 @@ import type { AgendaEvent } from "@/lib/agenda/types";
 import { deriveInstructorState } from "@/lib/jobs/instructor-state";
 import { describePay, type JobWithRelations } from "@/lib/jobs/queries";
 import { remainingLessonDates } from "@/lib/jobs/schedule";
+import { notableJobTypeLabel } from "@/lib/labels";
 import type { ApplicationStatus } from "@/types/database";
 
 /**
@@ -34,6 +35,7 @@ export function openJobAgendaEvents(
       endTime: job.end_time,
       state,
       jobStatus: job.status,
+      jobTypeLabel: notableJobTypeLabel(job.job_type),
       sportName: job.sport?.name ?? "Sportles",
       payLabel: describePay(job),
       locationId: job.location_id,
