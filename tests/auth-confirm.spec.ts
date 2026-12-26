@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test as base, type Page } from "@playwright/test";
+import { authMailLink, openAuthMailLink } from "./helpers/auth-mail";
 import { expireLocalRecovery } from "./helpers/expire-recovery";
 import { logout } from "./helpers/logout";
 
@@ -182,42 +183,43 @@ test("een echt verlopen hersteltoken kan geen sessie openen", async ({ page, req
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("herstellink uit de echte lokale SMTP-mail herstelt het wachtwoord", async ({ page, request, baseURL, localUser }) => {
-  const mailpit = new URL(process.env.LOCAL_MAILPIT_URL!);
-  if (mailpit.protocol !== "http:" || !["localhost", "127.0.0.1", "[::1]"].includes(mailpit.hostname)) {
-    throw new Error("Only the isolated local Mailpit is allowed.");
-  }
+test("herstellink uit de echte lokale SMTP-mail herstelt het wachtwoord, ook na een mailscanner", async ({ page, request, baseURL, localUser }) => {
   await page.goto("/wachtwoord-vergeten");
   await page.getByLabel("E-mailadres").fill(localUser.email);
   await page.getByRole("button", { name: "Stuur herstellink", exact: true }).click();
   await expect(page.getByText("Als dit e-mailadres bekend is,", { exact: false })).toBeVisible();
-  let messageId = "";
-  await expect.poll(async () => {
-    const response = await request.get(new URL(`/api/v1/search?query=${encodeURIComponent(`to:${localUser.email}`)}`, mailpit).href);
-    expect(response.ok()).toBe(true);
-    const result = await response.json() as { messages: { ID: string }[] };
-    messageId = result.messages[0]?.ID ?? "";
-    return Boolean(messageId);
-  }, { timeout: 15_000, intervals: [250, 500, 1000] }).toBe(true);
-  const response = await request.get(new URL(`/api/v1/message/${messageId}`, mailpit).href);
-  expect(response.ok()).toBe(true);
-  const mail = await response.json() as { HTML: string };
-  const href = mail.HTML.match(/href="([^"]+)"/)?.[1].replace(/&amp;/g, "&");
-  expect(href).toBeTruthy();
-  const link = new URL(href!);
-  expect(link.origin).toBe(new URL(baseURL!).origin);
-  expect(link.pathname).toBe("/auth/confirm");
-  expect(link.searchParams.get("type")).toBe("recovery");
-  await page.goto(link.href);
+  const link = await authMailLink(request, localUser.email, baseURL!, "recovery");
+
+  // Een scanner opent de link vooraf. Dat mag de eenmalige link niet verbruiken.
+  for (let visit = 0; visit < 2; visit += 1) {
+    const scan = await request.get(link.href, { maxRedirects: 0 });
+    expect(scan.status()).toBe(200);
+    expect(scan.headers()["set-cookie"] ?? "").not.toContain("sb-");
+  }
+
+  await openAuthMailLink(page, link);
   await expect(page).toHaveURL(/\/wachtwoord-herstellen$/);
+  const setPassword = async (value: string) => {
+    await page.getByLabel("Nieuw wachtwoord", { exact: true }).fill(value);
+    await page.getByLabel("Herhaal nieuw wachtwoord", { exact: true }).fill(value);
+    await page.getByRole("button", { name: "Wachtwoord wijzigen", exact: true }).click();
+  };
+  await setPassword(localUser.password);
+  await expect(page.getByText("Dit is je huidige wachtwoord.", { exact: false })).toBeVisible();
   const password = `Mail-Recovered-${randomUUID()}-aA1!`;
-  await page.getByLabel("Nieuw wachtwoord", { exact: true }).fill(password);
-  await page.getByLabel("Herhaal nieuw wachtwoord", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Wachtwoord wijzigen", exact: true }).click();
+  await setPassword(password);
   await expect(page).toHaveURL(/\/dashboard$/);
   await logout(page);
   await login(page, localUser.email, password);
   await expect(page).toHaveURL(/\/dashboard$/);
-  const replay = await request.get(link.href, { maxRedirects: 0 });
-  expect(replay.headers().location).toBe(new URL("/login?fout=link-verlopen", baseURL).href);
+  await logout(page);
+  await openAuthMailLink(page, link);
+  await expect(page).toHaveURL(/\/login\?fout=link-verlopen$/);
+});
+
+test("onvolledige maillinks tonen de foutmelding", async ({ page }) => {
+  for (const query of ["", "?token_hash=x", "?type=recovery", "?token_hash=x&type=invite"]) {
+    await page.goto(`/link-openen${query}`);
+    await expect(page).toHaveURL(/\/login\?fout=link-verlopen$/);
+  }
 });

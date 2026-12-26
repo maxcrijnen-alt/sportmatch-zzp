@@ -1,6 +1,17 @@
 # Auth-mail voor de externe pilot
 
-Gecontroleerd op 16 oktober 2026. **Niet geactiveerd in productie.**
+Bijgewerkt 26 december 2026. **Niet geactiveerd in productie.** De
+productie-instellingen zijn op die datum niet opnieuw bekeken; de vaststellingen
+hieronder over dashboard en domeinen dateren van 16 oktober 2026.
+
+SportMatch verstuurt twee soorten mail, die apart worden ingesteld:
+
+| Soort | Verzonden door | Instellen in |
+| --- | --- | --- |
+| Accountbevestiging en wachtwoordherstel | Supabase Auth via SMTP | Supabase Dashboard |
+| Meldingen over boekingen, berichten en herinneringen | De app via de Resend-API | Vercel, zie [Meldingsmails](#meldingsmails-van-de-app) |
+
+Beide gebruiken hetzelfde Resend-account en domein.
 
 ## Keuze en huidige toegang
 
@@ -63,8 +74,9 @@ SMTP-poort/gebruikersnaam volgen de officiële Resend Supabase-handleiding.
      inhoud letterlijk uit supabase/templates/confirmation.html.
    - Reset password: onderwerp **Herstel je SportMatch-wachtwoord**;
      inhoud letterlijk uit supabase/templates/recovery.html.
-   - Gebruik TokenHash via /auth/confirm, geen ConfirmationURL die de SSR-sessie
-     in een URL-fragment terugstuurt.
+   - Gebruik TokenHash via /link-openen, geen ConfirmationURL die de SSR-sessie
+     in een URL-fragment terugstuurt. Plaats de templates pas nadat de release met
+     /link-openen live staat. Oudere links via /auth/confirm blijven werken.
    - Laat verplichte e-mailbevestiging voorlopig **uit**.
 7. URL Configuration:
    - Site URL: https://sportmatch-zzp.vercel.app
@@ -91,13 +103,50 @@ SMTP-poort/gebruikersnaam volgen de officiële Resend Supabase-handleiding.
   Turnstile/hCaptcha met eigen account/keys toevoegen en de server-side
   captchaToken-verificatie testen. Een kleine pilot is geen botbeveiliging voor
   een publieke registratie-URL.
-- Een e-mailscanner kan een eenmalige GET-link verbruiken. Tracking uitschakelen
-  voorkomt herschrijven, maar bewijst geen scannerbestendigheid. Test de echte
-  mailclients van de pilot. Bij scannerproblemen eerst een expliciete
-  bevestigingspagina/OTP implementeren; niet de tokencontrole verzwakken.
+- Mailscanners openen links vooraf. /link-openen toont daarom eerst een knop;
+  pas die klik verbruikt de eenmalige link. Test toch de echte mailclients van
+  de pilot en laat tracking uit.
 - Geannuleerde/ongeldige/gebruikte links openen geen nieuwe sessie.
   Een fout op /login?fout=link-verlopen is zichtbaar. Bestaande sessies blijven
   door de huidige Auth-flow behouden.
+
+## Meldingsmails van de app
+
+Bij een melding die iemand snel moet zien (reactie, uitnodiging, tegenvoorstel,
+bevestiging, annulering, vervanging, no-show, beoordeling, herinnering, verlopen
+document of chatbericht) zet een databasetrigger een rij in
+`notification_emails`. De app verstuurt die direct na de actie.
+
+- Een mislukte mail houdt de boeking niet tegen. De volgende actie van een
+  willekeurige gebruiker of het dagelijkse onderhoud probeert het opnieuw, tot
+  vijf pogingen en hooguit 24 uur na de melding.
+- Iedere melding heeft een vaste sleutel, die Resend 24 uur onthoudt. Een
+  herhaalde poging levert zo geen tweede mail op.
+- Het adres komt uit Supabase Auth, niet uit het zelf aanpasbare profiel.
+- Demo-accounts krijgen nooit mail. Al gelezen meldingen worden overgeslagen.
+- Een gesprek geeft hooguit één mail per uur, zonder de tekst van het bericht.
+- Gebruikers zetten de mails uit bij Instellingen. Die knop verschijnt pas als
+  de verzending is ingesteld.
+
+Activeren, na akkoord van de eigenaar en in deze volgorde:
+
+1. Voer migration `20261226170000_notification_emails.sql` uit volgens
+   [MIGRATIONS.md](MIGRATIONS.md). Bestaande meldingen worden niet nagemaild.
+2. Maak een tweede Resend-sleutel met alleen Sending access.
+3. Zet in Vercel (alleen Production): `EMAIL_PROVIDER=resend`,
+   `RESEND_API_KEY`, `EMAIL_FROM` (bijvoorbeeld
+   `SportMatch <meldingen@auth.JOUW-DOMEIN>`) en `NEXT_PUBLIC_APP_URL`.
+   Ontbreekt er één, dan verstuurt de app niets. Meldingen van de laatste
+   24 uur vóór activering kunnen direct alsnog worden gemaild.
+4. Deploy opnieuw en test met eigen testaccounts.
+
+Terugzetten: `EMAIL_PROVIDER=log` en opnieuw deployen stopt alle meldingsmails.
+Meldingen in de app blijven werken.
+
+Limiet: Resend Free staat 100 mails per dag toe. Reken voorzichtig: Auth-mails
+en meldingsmails lopen via hetzelfde account. Is de limiet bereikt, dan wachten
+meldingsmails, maar mislukt wachtwoordherstel. Stap over vóór het dagverbruik
+in de buurt komt.
 
 ## Verplichte externe acceptatie vóór bevestiging inschakelen
 
@@ -133,6 +182,8 @@ aangewezen mailbox. Mailpit en admin.generateLink zijn hiervoor geen vervanging.
 
 - [Resend met Supabase SMTP](https://resend.com/docs/send-with-supabase-smtp)
 - [Resend-domeinen en eigendom](https://resend.com/docs/dashboard/domains/introduction)
+- [Resend-limieten](https://resend.com/docs/knowledge-base/account-quotas-and-limits)
+- [Resend: dubbele verzending voorkomen](https://resend.com/docs/dashboard/emails/idempotency-keys)
 - [DNS-records beheren](https://resend.com/docs/dashboard/domains/manage-domains)
 - [Supabase SMTP, limieten en misbruik](https://supabase.com/docs/guides/auth/auth-smtp)
 - [Auth-rate limits](https://supabase.com/docs/guides/auth/rate-limits)

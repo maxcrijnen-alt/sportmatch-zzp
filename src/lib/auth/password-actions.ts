@@ -28,15 +28,28 @@ export async function requestPasswordResetAction(
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
-  await supabase.auth.resetPasswordForEmail(email.data, {
+  const { error } = await supabase.auth.resetPasswordForEmail(email.data, {
     redirectTo: `${appUrl}/auth/confirm?next=/wachtwoord-herstellen`,
   });
 
-  // Altijd hetzelfde antwoord, ook bij onbekende adressen (privacy).
+  if (error) {
+    // Zonder deze regel blijft een kapotte mailkoppeling onopgemerkt.
+    console.error(`[auth-mail] herstelmail mislukt: ${error.status ?? 0} ${error.code ?? "onbekend"}`);
+    // Auth is onbereikbaar: dat geldt voor ieder adres en verraadt dus niets.
+    if (!error.status) {
+      return {
+        error: "Een herstellink aanvragen lukt nu niet. Probeer het over een paar minuten opnieuw.",
+        success: null,
+      };
+    }
+  }
+
+  // Een fout per adres (limiet of maildienst) komt alleen voor bij bekende
+  // accounts. Altijd hetzelfde antwoord, ook bij onbekende adressen (privacy).
   return {
     error: null,
     success:
-      "Als dit e-mailadres bekend is, hebben we een herstellink gestuurd. Check ook je spamfolder.",
+      "Als dit e-mailadres bekend is, hebben we een herstellink gestuurd. Check ook je spamfolder. Niets ontvangen? Vraag na een minuut een nieuwe link aan.",
   };
 }
 
@@ -79,6 +92,20 @@ export async function updatePasswordAction(
   const { error } = await supabase.auth.updateUser({
     password: parsed.data.password,
   });
+
+  if (error?.code === "same_password") {
+    return {
+      error: "Dit is je huidige wachtwoord. Kies een ander wachtwoord.",
+      success: null,
+    };
+  }
+
+  if (error?.code === "weak_password") {
+    return {
+      error: "Dit wachtwoord is te makkelijk te raden. Kies een sterker wachtwoord.",
+      success: null,
+    };
+  }
 
   if (error) {
     return {

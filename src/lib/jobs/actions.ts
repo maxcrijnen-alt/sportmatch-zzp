@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getSessionProfile } from "@/lib/auth/session";
+import { scheduleNotificationEmails } from "@/lib/email/deliver-notifications";
 import { getOrgContext } from "@/lib/org/context";
 import { createClient } from "@/lib/supabase/server";
 import { getScheduledLesson } from "@/lib/agenda/lessons";
@@ -594,6 +595,7 @@ export async function applyToJobAction(
     return initialError(rpcErrorMessage(error));
   }
 
+  scheduleNotificationEmails();
   revalidatePath(`/opdrachten/${jobId}`);
   revalidatePath("/mijn-reacties");
   revalidatePath("/dashboard");
@@ -647,6 +649,7 @@ export async function inviteInstructorAction(
     return initialError(rpcErrorMessage(error));
   }
 
+  scheduleNotificationEmails();
   revalidatePath(`/organisatie/opdrachten/${jobId}`);
   return { error: null, success: "Uitnodiging verstuurd." };
 }
@@ -691,6 +694,7 @@ export async function inviteConnectedInstructorsAction(
       ? "1 instructeur"
       : `${result.skipped_count} instructeurs`;
 
+  scheduleNotificationEmails();
   revalidatePath(`/organisatie/opdrachten/${jobId.data}`);
   if (result.invited_count === 0) {
     return {
@@ -769,6 +773,7 @@ export async function createCounterofferAction(
     return initialError(rpcErrorMessage(error));
   }
 
+  scheduleNotificationEmails();
   revalidatePath("/mijn-reacties");
   return { error: null, success: "Tegenvoorstel verstuurd." };
 }
@@ -826,6 +831,7 @@ export async function selectCandidateAction(
     return initialError(rpcErrorMessage(error));
   }
 
+  scheduleNotificationEmails();
   revalidatePath(`/organisatie/opdrachten/${jobId}`);
   revalidatePath("/dashboard");
   revalidatePath("/agenda");
@@ -862,6 +868,7 @@ export async function confirmJobAction(
     return initialError(rpcErrorMessage(error));
   }
 
+  scheduleNotificationEmails();
   revalidatePath(`/opdrachten/${jobId}`);
   revalidatePath("/dashboard");
   revalidatePath("/agenda");
@@ -920,6 +927,7 @@ export async function cancelJobAction(
     return initialError(rpcErrorMessage(error));
   }
 
+  scheduleNotificationEmails();
   revalidatePath(`/opdrachten/${jobId}`);
   revalidatePath(`/organisatie/opdrachten/${jobId}`);
   return {
@@ -958,6 +966,7 @@ export async function proposeReplacementAction(
     return initialError(rpcErrorMessage(error));
   }
 
+  scheduleNotificationEmails();
   revalidatePath(`/opdrachten/${jobId}`);
   return {
     error: null,
@@ -981,6 +990,7 @@ export async function decideReplacementAction(
     p_approve: approve,
   });
 
+  scheduleNotificationEmails();
   revalidatePath(`/organisatie/opdrachten/${jobId}`);
 }
 
@@ -1006,6 +1016,7 @@ export async function recordNoShowAction(
     return initialError(rpcErrorMessage(error));
   }
 
+  scheduleNotificationEmails();
   revalidatePath(`/organisatie/opdrachten/${jobId}`);
   return { error: null, success: "No-show geregistreerd." };
 }
@@ -1018,6 +1029,7 @@ export async function completeJobAction(jobId: string): Promise<void> {
   }
 
   await supabase.rpc("complete_job", { p_job: jobId });
+  scheduleNotificationEmails();
   revalidatePath(`/organisatie/opdrachten/${jobId}`);
 }
 

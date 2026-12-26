@@ -65,6 +65,8 @@ zonder ingeschakelde demo-E2E.
 | Wachtwoordcontrole, inloggen, uitloggen, afgeschermde route | `auth.spec.ts` |
 | Veilige auth-redirects, URL-normalisatie en geneste encoding; interne query/fragment behouden | `auth-redirect.spec.ts` |
 | Echte OTP-uitwisseling, e-mailbevestiging, tokenhergebruik, wachtwoordherstel en sessiebehoud | `auth-confirm.spec.ts` |
+| Meldingsmail na een reactie, link naar de juiste opdracht, herkansing zonder dubbele mail, chatprivacy en uitzetten (nagebootste Resend) | `notification-email.spec.ts` (desktop/mobiel) |
+| Wachtrijrechten, voorkeuren per gebruiker, adres uit Auth, demo-uitsluiting en verlopen mail | `supabase/tests/notification_email_test.sql` |
 | Twee gelijktijdige demo's, opnieuw starten zonder datalek of verlies in andere sessie | `flows.spec.ts` |
 | Sportschool/instructeur, kandidaten, agenda, vestigingsfilter, beschikbaarheid | `flows.spec.ts` |
 | Lessenblokken, herhaling, sjablonen, poule opslaan/verwijderen, bulkbevestiging, mobiele navigatie | `flows.spec.ts` |

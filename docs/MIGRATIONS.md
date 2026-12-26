@@ -21,6 +21,11 @@ alleen `stop_job_search`, `complete_job` en `cancel_confirmed_job`, zodat ze de
 opdracht vergrendelen. Rechten en appcontract blijven gelijk. De app hoeft
 hiervoor niet gelijktijdig te worden uitgerold.
 
+`20261226170000_notification_emails.sql` voegt twee tabellen, een trigger op
+`notifications` en een serverfunctie toe. Bestaande objecten en rechten blijven
+gelijk. App en migration mogen los van elkaar worden uitgerold zolang
+`EMAIL_PROVIDER` niet op `resend` staat; zet die pas om als beide live zijn.
+
 ## Historische uitgangssituatie
 
 Het bestaande Supabase-project `fdlhhkwemjbctsmgwgvt` bevat het schema uit

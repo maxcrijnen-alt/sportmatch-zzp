@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { scheduleNotificationEmails } from "@/lib/email/deliver-notifications";
 import { createClient } from "@/lib/supabase/server";
 
 export async function sendChatMessageAction(
@@ -22,6 +23,7 @@ export async function sendChatMessageAction(
     return { error: error.message };
   }
 
+  scheduleNotificationEmails();
   revalidatePath(`/berichten/${chatId}`);
   return { error: null };
 }
