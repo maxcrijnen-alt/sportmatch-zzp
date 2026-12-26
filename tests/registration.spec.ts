@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
-import { authMailLink } from "./helpers/auth-mail";
+import { authMailLink, openAuthMailLink } from "./helpers/auth-mail";
 
 test.skip(process.env.RUN_DEMO_E2E !== "true", "Isolated Supabase is required");
 
@@ -38,7 +38,7 @@ for (const role of ["organization", "instructor"] as const) {
       const link = await authMailLink(request, email, baseURL!, "email");
       // The email must also work without the registration browser's PKCE cookie.
       await page.context().clearCookies();
-      await page.goto(link.href);
+      await openAuthMailLink(page, link);
       await expect(page).toHaveURL(/\/onboarding$/);
       await page.reload();
       await expect(page).toHaveURL(/\/onboarding$/);
@@ -47,7 +47,7 @@ for (const role of ["organization", "instructor"] as const) {
       await page.screenshot({ path: testInfo.outputPath("email-confirmed.png"), fullPage: true });
 
       await page.context().clearCookies();
-      await page.goto(link.href);
+      await openAuthMailLink(page, link);
       await expect(page).toHaveURL(/\/login\?fout=link-verlopen$/);
       await expect(page.getByText("Deze link is ongeldig, verlopen of al gebruikt.", { exact: false })).toBeVisible();
       await page.goto("/dashboard");

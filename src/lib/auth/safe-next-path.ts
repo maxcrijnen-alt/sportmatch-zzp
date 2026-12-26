@@ -41,3 +41,12 @@ export function safeAuthRedirect(value: string | null, requestUrl: string): URL 
     return fallback;
   }
 }
+
+/** Interne route om na het inloggen te openen, bijvoorbeeld vanuit een e-mail. */
+export function safeNextPath(value: unknown): string {
+  const target = safeAuthRedirect(
+    typeof value === "string" ? value : null,
+    "https://sportmatch.local",
+  );
+  return `${target.pathname}${target.search}${target.hash}`;
+}

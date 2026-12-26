@@ -64,7 +64,7 @@ toegang. Zie [exacte inrichting en externe acceptatietests](AUTH_EMAIL_SETUP.md)
    in [Supabase SMTP Settings](https://supabase.com/dashboard/project/fdlhhkwemjbctsmgwgvt/auth/smtp).
    Geen credentials in chat, Git of browsertest-artifacts opnemen.
 3. Gebruik de geteste `supabase/templates/recovery.html` als hersteltemplate.
-   Deze gebruikt `TokenHash` met `/auth/confirm`; de applicatie verwacht dit pad.
+   Deze gebruikt `TokenHash` met `/link-openen`; de applicatie verwacht dit pad.
    Het Dashboard blokkeert aangepaste templates zolang eigen SMTP ontbreekt.
 4. Site URL is gecontroleerd: `https://sportmatch-zzp.vercel.app`, met alleen
    dit domein in de redirect-allowlist. De CLI-config in Git is lokaal en past

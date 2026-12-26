@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 // Tokens and test keys stay in the disposable stack; never query real inboxes.
 export async function authMailLink(request: APIRequestContext, email: string, baseURL: string, type: "email" | "recovery") {
@@ -21,7 +21,12 @@ export async function authMailLink(request: APIRequestContext, email: string, ba
   expect(href).toBeTruthy();
   const link = new URL(href!);
   expect(link.origin).toBe(new URL(baseURL).origin);
-  expect(link.pathname).toBe("/auth/confirm");
+  expect(link.pathname).toBe("/link-openen");
   expect(link.searchParams.get("type")).toBe(type);
   return link;
+}
+
+export async function openAuthMailLink(page: Page, link: URL) {
+  await page.goto(link.href);
+  await page.getByRole("button", { name: /^(E-mailadres bevestigen|Nieuw wachtwoord kiezen)$/ }).click();
 }

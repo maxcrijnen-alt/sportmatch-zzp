@@ -9,7 +9,7 @@ import { signInAction, type AuthActionState } from "@/lib/auth/actions";
 
 const initialState: AuthActionState = { error: null };
 
-export function LoginForm() {
+export function LoginForm({ nextPath }: { nextPath: string }) {
   const [state, formAction, isPending] = useActionState(
     signInAction,
     initialState,
@@ -17,6 +17,7 @@ export function LoginForm() {
 
   return (
     <form action={formAction} className="space-y-4">
+      <input name="next" type="hidden" value={nextPath} />
       {state.error ? (
         <Alert variant="destructive">
           <AlertDescription>{state.error}</AlertDescription>

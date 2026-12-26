@@ -5,6 +5,7 @@ import { LoginForm } from "@/components/auth/login-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { LogoMark } from "@/components/brand/logo";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { safeNextPath } from "@/lib/auth/safe-next-path";
 import { getSessionProfile } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
@@ -12,13 +13,14 @@ export const metadata: Metadata = {
 };
 
 export default async function LoginPage({ searchParams }: {
-  searchParams: Promise<{ fout?: string }>;
+  searchParams: Promise<{ fout?: string; next?: string | string[] }>;
 }) {
-  const { fout } = await searchParams;
+  const { fout, next } = await searchParams;
+  const nextPath = safeNextPath(next);
   const profile = await getSessionProfile();
 
   if (profile) {
-    redirect("/dashboard");
+    redirect(nextPath);
   }
 
   return (
@@ -37,7 +39,7 @@ export default async function LoginPage({ searchParams }: {
               <AlertDescription>Deze link is ongeldig, verlopen of al gebruikt. Log in als je al bevestigd bent, of vraag bij wachtwoordherstel een nieuwe link aan.</AlertDescription>
             </Alert>
           ) : null}
-          <LoginForm />
+          <LoginForm nextPath={nextPath} />
           <p className="mt-4 text-right text-sm">
             <Link
               className="font-medium text-primary hover:underline"

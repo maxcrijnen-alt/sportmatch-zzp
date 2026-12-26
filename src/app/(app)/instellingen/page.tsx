@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -13,6 +13,9 @@ import {
 } from "@/components/ui/card";
 import { Page, PageHeader } from "@/components/ui/page";
 import { getSessionProfile } from "@/lib/auth/session";
+import { getEmailConfig } from "@/lib/email/send";
+import { setEmailNotificationsAction } from "@/lib/notifications/actions";
+import { createClient } from "@/lib/supabase/server";
 import { BRAND } from "@/lib/branding";
 
 export const metadata: Metadata = {
@@ -25,6 +28,15 @@ export default async function InstellingenPage() {
   if (!profile) {
     redirect("/login");
   }
+
+  // Beloof geen e-mail zolang de maildienst niet is ingesteld.
+  const emailAvailable = getEmailConfig() !== null;
+  const supabase = await createClient();
+  const { data: preference } = emailAvailable && supabase
+    ? await supabase.from("notification_preferences")
+        .select("email_enabled").eq("user_id", profile.id).maybeSingle()
+    : { data: null };
+  const emailEnabled = preference?.email_enabled !== false;
 
   return (
     <Page width="narrow">
@@ -47,6 +59,23 @@ export default async function InstellingenPage() {
               className={buttonVariants({ size: "sm", variant: "outline" })}
             >Open meldingen</Link>
           </div>
+          {emailAvailable ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3">
+              <div>
+                <p className="text-sm font-medium">E-mail bij meldingen</p>
+                <p className="text-xs text-muted-foreground">
+                  {emailEnabled
+                    ? "Aan. Je krijgt een e-mail bij belangrijke meldingen."
+                    : "Uit. Je ziet meldingen alleen in SportMatch."}
+                </p>
+              </div>
+              <form action={setEmailNotificationsAction.bind(null, !emailEnabled)}>
+                <Button size="sm" type="submit" variant="outline">
+                  {emailEnabled ? "E-mail uitzetten" : "E-mail aanzetten"}
+                </Button>
+              </form>
+            </div>
+          ) : null}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3">
             <div>
               <p className="text-sm font-medium">Abonnement</p>
