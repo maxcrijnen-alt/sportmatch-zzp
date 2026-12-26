@@ -57,13 +57,12 @@ export default async function BeschikbaarheidPage() {
       .order("weekday")
       .order("start_time"),
     supabase
-      .from("availability_exceptions")
-      .select("id, on_date, note")
-      .eq("user_id", profile.id)
+      .rpc("my_availability_exceptions")
       .gte("on_date", dateInAmsterdam(new Date()))
       .order("on_date"),
   ]);
 
+  if (rulesResult.error || exceptionsResult.error) throw new Error("Beschikbaarheid niet geladen.");
   const rules = (rulesResult.data as Rule[] | null) ?? [];
   const exceptions = (exceptionsResult.data as Exception[] | null) ?? [];
 

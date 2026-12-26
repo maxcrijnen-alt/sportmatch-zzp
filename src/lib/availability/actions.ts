@@ -68,8 +68,8 @@ export async function deleteAvailabilityRuleAction(ruleId: string): Promise<void
 }
 
 const exceptionSchema = z.object({
-  onDate: z.string().min(1, "Kies een datum."),
-  note: z.string().default(""),
+  onDate: z.iso.date("Kies een geldige datum."),
+  note: z.string().max(500, "Gebruik maximaal 500 tekens.").default(""),
 });
 
 export async function addAvailabilityExceptionAction(
@@ -92,15 +92,10 @@ export async function addAvailabilityExceptionAction(
     return { error: parsed.error.issues[0]?.message ?? "Ongeldige invoer." };
   }
 
-  const { error } = await supabase.from("availability_exceptions").upsert(
-    {
-      user_id: profile.id,
-      on_date: parsed.data.onDate,
-      is_available: false,
-      note: parsed.data.note,
-    },
-    { onConflict: "user_id,on_date" },
-  );
+  const { error } = await supabase.rpc("save_my_unavailability", {
+    p_date: parsed.data.onDate,
+    p_note: parsed.data.note,
+  });
 
   if (error) {
     return { error: "Opslaan is niet gelukt." };

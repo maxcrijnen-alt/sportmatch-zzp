@@ -7,7 +7,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 
 export const metadata: Metadata = {
@@ -20,10 +19,9 @@ export default function WachtwoordVergetenPage() {
       <Card className="shadow-raised">
         <CardHeader>
           <KeyRound aria-hidden="true" className="mb-2 h-6 w-6 text-primary" />
-          <CardTitle className="text-xl">Wachtwoord vergeten</CardTitle>
+          <h1 className="text-xl font-semibold">Wachtwoord vergeten</h1>
           <CardDescription>
-            Vul je e-mailadres in; we sturen je een link om een nieuw wachtwoord
-            in te stellen.
+            Vul je e-mailadres in om een herstellink aan te vragen.
           </CardDescription>
         </CardHeader>
         <CardContent>

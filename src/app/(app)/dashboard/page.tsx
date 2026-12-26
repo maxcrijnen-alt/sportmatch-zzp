@@ -36,7 +36,7 @@ import { getSessionProfile } from "@/lib/auth/session";
 import {
   amsterdamDateTimeToInstant,
 } from "@/lib/datetime/amsterdam";
-import { nextUrgentLesson } from "@/lib/jobs/schedule";
+import { nextUrgentLesson, hasRemainingLesson, type RecurringSchedule } from "@/lib/jobs/schedule";
 import { deriveJobWorkflow } from "@/lib/jobs/workflow";
 import { fetchJobConfirmations } from "@/lib/jobs/workflow-query";
 import { sportMatchAgendaProvider } from "@/lib/agenda/sportmatch-provider";
@@ -126,8 +126,9 @@ export default async function DashboardPage({
     const hasInactiveLocation = subscriptions.some(
       (subscription) => !subscriptionGrantsAccess(subscription),
     );
+    const now = new Date();
     const openJobs =
-      (jobsResult.data as unknown as
+      ((jobsResult.data as unknown as
         | {
             id: string;
             status: JobStatus;
@@ -142,10 +143,12 @@ export default async function DashboardPage({
               occurrence_count: number | null;
             } | null;
           }[]
-        | null) ?? [];
+        | null) ?? []).filter((job) => hasRemainingLesson(job, now));
     const openJobIds = openJobs.map((job) => job.id);
+    const activeIds = new Set(openJobIds);
     const pendingApplications =
-      (applicationsResult.data as { id: string; job_id: string }[] | null) ?? [];
+      ((applicationsResult.data as { id: string; job_id: string }[] | null) ?? [])
+        .filter((row) => activeIds.has(row.job_id));
 
     const pendingByJob = new Map<string, number>();
     for (const application of pendingApplications) {
@@ -179,7 +182,6 @@ export default async function DashboardPage({
         item.state === "searching" ||
         (item.state === "partially_confirmed" && !item.hasPendingConfirmation),
     ).length;
-    const now = new Date();
     const urgentJobs = workflowInputs
       .flatMap((job) => {
         const lesson = nextUrgentLesson(job, now);
@@ -330,7 +332,7 @@ export default async function DashboardPage({
           />
         </div>
 
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <Panel>
             <PanelHeader
               count={urgentJobs.length}
@@ -408,6 +410,8 @@ export default async function DashboardPage({
   }
 
   // Instructeur
+  const planning = `job_id, job:jobs!inner(status,starts_on,end_time,
+    recurrence:job_recurrence_rules(interval_weeks,ends_on,occurrence_count))`;
   const [
     subscriptionResult,
     applicationsResult,
@@ -427,19 +431,19 @@ export default async function DashboardPage({
       .maybeSingle(),
     supabase
       .from("job_applications")
-      .select("id, job:jobs!inner(status)", { count: "exact", head: true })
+      .select(planning)
       .eq("job.status", "open")
       .eq("instructor_id", profile.id)
       .eq("status", "pending"),
     supabase
       .from("job_invitations")
-      .select("id, job:jobs!inner(status)", { count: "exact", head: true })
+      .select(planning)
       .eq("job.status", "open")
       .eq("instructor_id", profile.id)
       .eq("status", "pending"),
     supabase
       .from("job_confirmations")
-      .select("job_id, job:jobs!inner(status)")
+      .select(planning)
       .eq("job.status", "open")
       .eq("instructor_id", profile.id)
       .not("organization_agreed_at", "is", null)
@@ -447,7 +451,7 @@ export default async function DashboardPage({
       .is("confirmed_at", null),
     supabase
       .from("job_segment_confirmations")
-      .select("job_id, job:jobs!inner(status)")
+      .select(planning)
       .eq("job.status", "open")
       .eq("instructor_id", profile.id)
       .not("organization_agreed_at", "is", null)
@@ -479,21 +483,26 @@ export default async function DashboardPage({
 
   const subscription = subscriptionResult.data as Subscription | null;
   const hasAccess = subscriptionGrantsAccess(subscription);
-  const pendingApplicationCount = applicationsResult.count ?? 0;
-  const pendingInvitationCount = invitationsResult.count ?? 0;
+  const now = new Date();
+  function activeJobs(rows: unknown) {
+    type Row = { job_id: string; job: (RecurringSchedule & { end_time: string }) | null };
+    return ((rows as Row[] | null) ?? [])
+      .filter(({ job }) => job && hasRemainingLesson(job, now))
+      .map(({ job_id }) => job_id);
+  }
+  const pendingApplications = new Set(activeJobs(applicationsResult.data));
+  const pendingApplicationCount = pendingApplications.size;
+  const pendingInvitationCount = activeJobs(invitationsResult.data)
+    .filter((id) => !pendingApplications.has(id)).length;
 
-  const pendingConfirmationJobIds = new Set<string>();
-  for (const row of pendingConfirmationsResult.data ?? []) {
-    pendingConfirmationJobIds.add(row.job_id as string);
-  }
-  for (const row of pendingSegmentConfirmationsResult.data ?? []) {
-    pendingConfirmationJobIds.add(row.job_id as string);
-  }
+  const pendingConfirmationJobIds = new Set([
+    ...activeJobs(pendingConfirmationsResult.data),
+    ...activeJobs(pendingSegmentConfirmationsResult.data),
+  ]);
   const pendingConfirmationCount = pendingConfirmationJobIds.size;
   const firstPendingConfirmationJobId =
     Array.from(pendingConfirmationJobIds)[0] ?? null;
 
-  const now = new Date();
   const nextEvent = confirmedEvents.find(
     (event) =>
       event.state === "confirmed" &&
@@ -706,7 +715,7 @@ export default async function DashboardPage({
         />
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <DashboardTodoList items={todoItems} />
 
         <div className="space-y-6">

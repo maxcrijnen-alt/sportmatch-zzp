@@ -10,9 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Page, PageHeader } from "@/components/ui/page";
 import { getOrgContext } from "@/lib/org/context";
-import { getScheduledLesson } from "@/lib/agenda/lessons";
+import { getScheduledLesson, scheduledLessonState, lessonTimeChanged } from "@/lib/agenda/lessons";
 import { createClient } from "@/lib/supabase/server";
-import { deriveLessonState } from "@/lib/jobs/workflow";
+import { hasRemainingLesson } from "@/lib/jobs/schedule";
 
 export default async function LessonPage({
   params,
@@ -35,13 +35,9 @@ export default async function LessonPage({
     .select("id,name")
     .eq("is_active", true)
     .order("name");
-  const lessonState = lesson.cancelled
-    ? "cancelled"
-    : lesson.replacement
-      ? deriveLessonState(lesson.replacement.job.status, undefined)
-      : lesson.needs_substitute
-        ? "replacement_needed"
-        : "scheduled";
+  const lessonState = scheduledLessonState(lesson);
+  const ended = !hasRemainingLesson(lesson, new Date());
+  const original = lesson.replacement?.job;
   const showRoute = Boolean(lesson.needs_substitute || lesson.replacement);
   const routeSteps = [
     { label: "Les", done: true },
@@ -78,7 +74,7 @@ export default async function LessonPage({
             >
               Invalopdracht bekijken
             </Link>
-          ) : !synthetic && !lesson.cancelled ? (
+          ) : !synthetic && !lesson.cancelled && !ended && lesson.source.enabled ? (
             <Link
               className={buttonVariants({
                 variant: lesson.needs_substitute ? "default" : "outline",
@@ -145,12 +141,22 @@ export default async function LessonPage({
           </ol>
         ) : null}
       </Card>
+      {ended && !lesson.replacement ? (
+        <p className="text-sm text-muted-foreground">Deze les is afgelopen. Je kunt geen invalopdracht meer plaatsen.</p>
+      ) : null}
       {changed ? (
         <Alert variant="warning">
           <AlertDescription>
             Het rooster is gewijzigd na plaatsing van de invalopdracht.
             Controleer de opdracht en stem wijzigingen af met de instructeur.
             Gepubliceerde afspraken zijn behouden.
+            {original && lessonTimeChanged(lesson) ? (
+              <span className="mt-1 block font-medium">
+                De opdracht geldt nog voor {original.starts_on.split("-").reverse().join("-")} van{" "}
+                {original.start_time.slice(0, 5)} tot {original.end_time.slice(0, 5)}.
+                Voor de nieuwe tijd is geen vervanging bevestigd.
+              </span>
+            ) : null}
           </AlertDescription>
         </Alert>
       ) : null}

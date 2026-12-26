@@ -73,7 +73,7 @@ export function PoolInviteForm({
         </span>
       ) : null}
       {state.success ? (
-        <span className="text-xs text-primary" role="status">
+        <span className="text-xs text-primary" role="status" aria-label="Resultaat poule-uitnodiging">
           {state.success}
         </span>
       ) : null}

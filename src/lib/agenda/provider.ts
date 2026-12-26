@@ -1,9 +1,9 @@
 import "server-only";
-import { listScheduledLessons } from "./lessons";
+import { hasRemainingLesson } from "@/lib/jobs/schedule";
+import { listScheduledLessons, scheduledLessonState, lessonTimeChanged } from "./lessons";
 import { mergeLessonEvents } from "./merge-lessons";
 import { sportMatchAgendaProvider } from "./sportmatch-provider";
 import type { AgendaEvent, AgendaProvider, AgendaQueryContext } from "./types";
-import { deriveLessonState } from "@/lib/jobs/workflow";
 
 export const lessonAgendaProvider: AgendaProvider = {
   id: "organization-lessons",
@@ -13,6 +13,7 @@ export const lessonAgendaProvider: AgendaProvider = {
       context.organizationId,
       context.locationId,
     );
+    const now = new Date();
     return lessons.map((lesson) => ({
       id: `lesson-${lesson.id}`,
       lessonId: lesson.id,
@@ -22,13 +23,9 @@ export const lessonAgendaProvider: AgendaProvider = {
       date: lesson.starts_on,
       startTime: lesson.start_time,
       endTime: lesson.end_time,
-      state: lesson.cancelled
-        ? "cancelled"
-        : lesson.replacement
-          ? deriveLessonState(lesson.replacement.job.status, undefined)
-          : lesson.needs_substitute
-            ? "replacement_needed"
-            : "scheduled",
+      state: scheduledLessonState(lesson),
+      ended: !hasRemainingLesson(lesson, now),
+      timeChanged: lessonTimeChanged(lesson),
       sportName: `${lesson.sport.name} · ${lesson.lesson_type}`,
       payLabel: "",
       locationId: lesson.location_id,

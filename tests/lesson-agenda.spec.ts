@@ -214,6 +214,7 @@ test("volledig rooster, invalopdracht, wijzigingen en idempotente voorbeeldsync"
     const updatedLink = page.locator(`main a[href="/agenda/lessen/${lessonId}"]`);
     await expect(updatedLink).toContainText("09:15");
     await expect(updatedLink).toContainText("Rooster gewijzigd");
+    await expect(updatedLink).toContainText("Tijd controleren");
     const exported = await page.request.get("/agenda/export");
     expect(exported.status()).toBe(200);
     const calendar = await exported.text();

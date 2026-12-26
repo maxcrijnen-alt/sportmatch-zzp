@@ -1,3 +1,5 @@
+import { RespondInvitationForm } from "@/components/jobs/respond-invitation-form";
+import { nextLessonDate } from "@/lib/jobs/schedule";
 import { canNegotiateJob } from "@/lib/jobs/negotiation";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -45,7 +47,6 @@ import {
 } from "@/lib/labels";
 import {
   respondCounterofferAction,
-  respondInvitationAction,
 } from "@/lib/jobs/actions";
 import { describePay, fetchJobWithRelations } from "@/lib/jobs/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -186,6 +187,8 @@ export default async function OpdrachtDetailPage({
       : null;
   const hasReviewed = Boolean(myReviewResult.data);
   const hasValidVog = validVogResult.data === true;
+  const nextDate = nextLessonDate(job, new Date());
+  const accepting = job.status === "open" && !!nextDate;
   const hasPendingReview = pendingReviewResult.data === true;
   const segments =
     (segmentsResult.data as (JobSegment & {
@@ -327,7 +330,7 @@ export default async function OpdrachtDetailPage({
             label: "Locatie",
             value: `${job.location?.name ?? "—"} · ${job.location?.city?.name ?? ""}`,
           },
-          { icon: CalendarDays, label: "Datum", value: formatDate(job.starts_on) },
+          { icon: CalendarDays, label: job.recurrence && nextDate ? "Volgende les" : "Datum", value: formatDate(nextDate ?? job.starts_on) },
           {
             icon: Clock,
             label: "Tijd",
@@ -436,7 +439,10 @@ export default async function OpdrachtDetailPage({
       ) : null}
 
       {/* Uitnodiging */}
-      {invitation?.status === "pending" && hasValidVog && !hasPendingReview ? (
+      {job.status === "open" && !accepting ? (
+        <Alert><AlertDescription>Deze opdracht is afgelopen. Je kunt niet meer reageren.</AlertDescription></Alert>
+      ) : null}
+      {accepting && !application && invitation?.status === "pending" && hasValidVog && !hasPendingReview ? (
         <Card className="border-primary">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Je bent uitgenodigd!</CardTitle>
@@ -445,14 +451,7 @@ export default async function OpdrachtDetailPage({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex gap-2 pt-0">
-            <form action={respondInvitationAction.bind(null, invitation.id, true)}>
-              <Button size="sm" type="submit">Accepteren</Button>
-            </form>
-            <form action={respondInvitationAction.bind(null, invitation.id, false)}>
-              <Button size="sm" type="submit" variant="outline">
-                Afslaan
-              </Button>
-            </form>
+            <RespondInvitationForm id={invitation.id} />
           </CardContent>
         </Card>
       ) : null}
@@ -480,7 +479,7 @@ export default async function OpdrachtDetailPage({
       ) : null}
 
       {/* Bevestiging gevraagd */}
-      {isSelected ? (
+      {accepting && isSelected ? (
         <Card className="border-primary">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">De organisatie heeft jou gekozen 🎉</CardTitle>
@@ -495,7 +494,7 @@ export default async function OpdrachtDetailPage({
               <ul className="mt-2 space-y-1 text-muted-foreground">
                 <li>Opdracht: {job.title}</li>
                 <li>
-                  Datum: {formatDate(job.starts_on)},{" "}
+                  {job.recurrence ? "Volgende les" : "Datum"}: {formatDate(nextDate ?? job.starts_on)},{" "}
                   {formatTime(job.start_time)}–{formatTime(job.end_time)}
                 </li>
                 <li>
@@ -622,7 +621,7 @@ export default async function OpdrachtDetailPage({
       ) : null}
 
       {/* Reageren */}
-      {job.status === "open" && !application && !isSelected && hasValidVog && !hasPendingReview ? (
+      {accepting && !application && !isSelected && hasValidVog && !hasPendingReview ? (
         <Card id="aanmelden">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Reageren op deze opdracht</CardTitle>

@@ -199,10 +199,13 @@ test("sportschool bevestigt voordat de private poule bulk wordt uitgenodigd", as
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Mijn poule uitnodigen" }).click();
+  const pending = page.getByRole("status", { name: "Openstaande uitnodigingen", exact: true });
+  await expect(pending).toHaveText("Openstaande uitnodigingen · 0");
   await page.getByRole("button", { name: "Ja, uitnodigen" }).click();
-  await expect(page.getByRole("status")).toContainText(
+  await expect(page.getByRole("status", { name: "Resultaat poule-uitnodiging", exact: true })).toContainText(
     "1 instructeur uit je poule uitgenodigd.",
   );
+  await expect(pending).toHaveText("Openstaande uitnodigingen · 1");
 
   await closeDemo(page);
 });

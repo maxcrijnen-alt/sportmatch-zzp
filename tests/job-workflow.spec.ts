@@ -8,6 +8,7 @@ import {
 import {
   addCalendarDays,
   nextUrgentLesson,
+  nextLessonDate,
   occurrenceDates,
 } from "@/lib/jobs/schedule";
 import { canNegotiateJob } from "@/lib/jobs/negotiation";
@@ -289,4 +290,16 @@ test("alleen een onderhandelbare, open en nog niet geselecteerde reactie kan ond
       canNegotiateJob({ ...job, status }, { status: "pending" }, false),
     ).toBe(false);
   }
+});
+
+test("datumfilter toont de volgende les, ook na de zomertijdsprong", () => {
+  const series = {
+    starts_on: "2027-03-21", end_time: "10:00",
+    recurrence: { interval_weeks: 1, occurrence_count: 3, ends_on: null },
+  };
+  const now = new Date("2027-03-21T09:00:00Z");
+  expect(nextLessonDate(series, now)).toBe("2027-03-28");
+  expect(nextLessonDate(series, now, "2027-03-21")).toBeUndefined();
+  expect(nextLessonDate(series, now, "2027-04-04")).toBe("2027-04-04");
+  expect(nextLessonDate(series, new Date("2027-04-04T08:00:00Z"))).toBeUndefined();
 });

@@ -54,8 +54,14 @@ export default defineConfig({
       testMatch: [
         /(public|pilot|auth|auth-confirm|registration|membership|instructor-privacy)\.spec\.ts/,
         /(hardening|link-semantics)\.spec\.ts/,
+        /demo-navigation\.spec\.ts/,
         /lesson-agenda\.spec\.ts/,
       ],
+    },
+    {
+      name: "tablet",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 820, height: 1180 }, hasTouch: true },
+      testMatch: [/(demo-navigation|public|lesson-agenda)\.spec\.ts/],
     },
   ],
   webServer: {

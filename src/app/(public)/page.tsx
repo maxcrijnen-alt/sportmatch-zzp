@@ -76,7 +76,7 @@ const schoolBenefits = [
 
 const instructorBenefits = [
   "Vind opdrachten die passen bij jouw sport, agenda en maximale reisafstand.",
-  "Reageer direct of doe een tegenvoorstel als tarief of tijd niet past.",
+  "Reageer op een opdracht of doe een tegenvoorstel als het tarief onderhandelbaar is.",
   "Toon gecontroleerde diploma's, VOG, EHBO/BHV en verzekering als badges.",
   "Bouw reviews op zonder commissie over je afgesproken opdrachtvergoeding.",
 ];

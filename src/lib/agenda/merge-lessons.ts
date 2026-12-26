@@ -3,12 +3,18 @@ import type { AgendaEvent } from "./types";
 /** A linked search appears once, with current roster information and the
  * existing workflow state. Other jobs and block/recurring events are preserved. */
 export function mergeLessonEvents(jobs: AgendaEvent[], lessons: AgendaEvent[]) {
-  const linked = new Set(lessons.map((lesson) => lesson.jobId).filter(Boolean));
+  // A moved lesson does not move a published or agreed assignment. Preserve
+  // both times, including the original booking in the calendar export.
+  const linked = new Set(lessons.filter((lesson) => !lesson.timeChanged)
+    .map((lesson) => lesson.jobId).filter(Boolean));
   const byJobId = new Map(jobs.map((job) => [job.jobId, job]));
   return [
     ...jobs.filter((job) => !linked.has(job.jobId)),
     ...lessons.map((lesson) => {
       const job = lesson.jobId ? byJobId.get(lesson.jobId) : undefined;
+      if (lesson.timeChanged) {
+        return { ...lesson, jobId: null, jobStatus: null };
+      }
       if (!job) return lesson;
       return {
         ...lesson,
