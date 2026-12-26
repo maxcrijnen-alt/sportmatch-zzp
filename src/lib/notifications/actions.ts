@@ -101,3 +101,21 @@ export async function openNotificationAction(
   revalidatePath("/meldingen");
   redirect(notificationDestination(notification.href as string, profile.role));
 }
+
+export async function setEmailNotificationsAction(enabled: boolean): Promise<void> {
+  const profile = await getSessionProfile();
+  const supabase = await createClient();
+
+  if (!profile || !supabase) {
+    redirect("/login");
+  }
+
+  const { error } = await supabase.from("notification_preferences").upsert({
+    user_id: profile.id,
+    email_enabled: enabled === true,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error("De e-mailvoorkeur kon niet worden opgeslagen.");
+
+  revalidatePath("/instellingen");
+}

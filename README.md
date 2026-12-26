@@ -82,9 +82,10 @@ niet als testfixture gebruikt.
 | `CRON_SECRET` | productie | Autorisatie van de onderhoudscron; zonder geheim faalt de route gesloten |
 | `PUBLIC_SPORTSCHOOL_PARTNERS_JSON` | nee | JSON-config voor echte, actieve publieke partners |
 | `BILLING_PROVIDER` | nee | Huidige billing-adapter |
-| `EMAIL_PROVIDER` | nee | `log` of `resend` |
+| `EMAIL_PROVIDER` | nee | `log` (geen meldingsmails) of `resend`; zie [AUTH_EMAIL_SETUP](docs/AUTH_EMAIL_SETUP.md) |
 | `EMAIL_FROM` | bij Resend | Geverifieerde afzender |
 | `RESEND_API_KEY` | bij Resend | Server-only API-key |
+| `RESEND_BASE_URL` | nee | Alleen voor tests: lokale vervanger van Resend |
 
 ## Beveiligingsmodel
 

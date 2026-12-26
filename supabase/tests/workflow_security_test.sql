@@ -71,8 +71,8 @@ end $$;
 grant execute on function pg_temp.expect_refused(text,text) to authenticated;
 
 -- Existing least-privilege and pool semantics must survive CREATE OR REPLACE.
--- 39 since search_organization_candidates (20261226161000) and
--- organization_applicant_summaries (20261226162000).
+-- 39 since search_organization_candidates (20261226181000) and
+-- organization_applicant_summaries (20261226182000).
 do $$ begin
   if (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
       where n.nspname='public' and p.prosecdef and has_function_privilege('authenticated',p.oid,'EXECUTE')) <> 39 then

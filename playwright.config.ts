@@ -25,6 +25,9 @@ if (demoReady && (!supabaseURL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_
   throw new Error("Demo E2E requires the isolated local Supabase stack and its test keys.");
 }
 
+const fakeResendPort = 54390;
+const fakeResendURL = `http://127.0.0.1:${fakeResendPort}`;
+
 export default defineConfig({
   testDir: "./tests",
   outputDir: "test-results/playwright",
@@ -54,6 +57,7 @@ export default defineConfig({
       testMatch: [
         /(public|pilot|auth|auth-confirm|registration|membership|instructor-privacy|candidate-discovery)\.spec\.ts/,
         /(hardening|link-semantics)\.spec\.ts/,
+        /notification-email\.spec\.ts/,
         /demo-navigation\.spec\.ts/,
         /lesson-agenda\.spec\.ts/,
         /review-attributes\.spec\.ts/,
@@ -65,7 +69,11 @@ export default defineConfig({
       testMatch: [/(demo-navigation|public|lesson-agenda)\.spec\.ts/],
     },
   ],
-  webServer: {
+  webServer: [{
+    command: `node tests/helpers/fake-resend.mjs ${fakeResendPort}`,
+    url: fakeResendURL,
+    reuseExistingServer: false,
+  }, {
     command: `node node_modules/next/dist/bin/next start --hostname ${new URL(baseURL).hostname}`,
     url: baseURL,
     reuseExistingServer: !isCI,
@@ -78,7 +86,12 @@ export default defineConfig({
       SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
       NEXT_PUBLIC_APP_URL: baseURL,
       BILLING_PROVIDER: "mock",
-      EMAIL_PROVIDER: "log",
+      // Meldingsmails gaan uitsluitend naar de lokale vervanger van Resend.
+      EMAIL_PROVIDER: "resend",
+      EMAIL_FROM: "SportMatch <no-reply@example.test>",
+      RESEND_API_KEY: "test-resend-key",
+      RESEND_BASE_URL: fakeResendURL,
+      CRON_SECRET: "test-cron-secret",
     },
-  },
+  }],
 });

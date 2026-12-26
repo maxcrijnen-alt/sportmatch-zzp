@@ -4,6 +4,7 @@ import {
   dateInAmsterdam,
 } from "@/lib/datetime/amsterdam";
 import { cleanupExpiredDemoSessions } from "@/lib/demo/factory";
+import { deliverNotificationEmails } from "@/lib/email/deliver-notifications";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,8 @@ interface UpcomingConfirmation {
 /**
  * Periodiek onderhoud (Vercel Cron, dagelijks om 03:00 UTC op Hobby):
  * - één herinnering zodra een bevestigde opdracht binnen 24 uur begint;
- * - goedgekeurde documenten met een verstreken vervaldatum op "verlopen" zetten.
+ * - goedgekeurde documenten met een verstreken vervaldatum op "verlopen" zetten;
+ * - klaarstaande meldingsmails versturen, ook die eerder niet lukten.
  *
  * Een betrouwbare 2-uursherinnering vereist minimaal een hourly cron en staat
  * daarom uit zolang het bestaande Vercel-project op Hobby draait.
@@ -164,5 +166,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, ...results });
+  const emails = await deliverNotificationEmails();
+
+  return NextResponse.json({ ok: true, ...results, emails });
 }

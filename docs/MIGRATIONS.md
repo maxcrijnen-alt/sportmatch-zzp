@@ -21,16 +21,21 @@ alleen `stop_job_search`, `complete_job` en `cancel_confirmed_job`, zodat ze de
 opdracht vergrendelen. Rechten en appcontract blijven gelijk. De app hoeft
 hiervoor niet gelijktijdig te worden uitgerold.
 
+`20261226170000_notification_emails.sql` voegt twee tabellen, een trigger op
+`notifications` en een serverfunctie toe. Gebruikers mogen van een melding
+voortaan alleen `read_at` wijzigen; de app gebruikte al niets anders. App en migration mogen los van elkaar worden uitgerold zolang
+`EMAIL_PROVIDER` niet op `resend` staat; zet die pas om als beide live zijn.
+
 Daarna volgen de reviewkenmerken en de kandidatenzoektocht (PR 74 en 75). Hun
 migrations hadden een novemberdatum en zijn vóór de eerste uitrol hernummerd,
 zodat ze na de al uitgevoerde versies komen:
 
-1. `20261226160000_review_attributes.sql` voegt `reviews.attributes` toe en
+1. `20261226180000_review_attributes.sql` voegt `reviews.attributes` toe en
    vervangt `submit_review` door een versie met een optionele vijfde parameter.
    Aanroepen zonder kenmerken blijven werken.
-2. `20261226161000_candidate_discovery.sql` voegt alleen
+2. `20261226181000_candidate_discovery.sql` voegt alleen
    `search_organization_candidates` en een index toe.
-3. `20261226162000_candidate_applicant_summaries.sql` voegt alleen
+3. `20261226182000_candidate_applicant_summaries.sql` voegt alleen
    `organization_applicant_summaries` en een interne helper toe.
 
 Voer ze in deze volgorde uit vóór de app. De vorige app blijft op het nieuwe
