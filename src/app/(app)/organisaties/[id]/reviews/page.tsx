@@ -93,12 +93,11 @@ export default async function OrganizationReviewsPage({
       <Panel>
         <PanelHeader
           count={reviews.length}
-          description="Vrijgegeven beoordelingen van instructeurs na afgeronde opdrachten."
           title="Ontvangen reviews"
         />
         <div className="border-b border-border bg-subtle px-4 py-3 sm:px-5">
           <ReviewFilters
-            resetHref={`/organisaties/${id}/reviews`}
+            basePath={`/organisaties/${id}/reviews`}
             sort={reviewSort}
             stars={reviewStars}
           />
@@ -106,8 +105,8 @@ export default async function OrganizationReviewsPage({
         {visibleReviews.length === 0 ? (
           <PanelEmpty>
             {reviews.length === 0
-              ? "Deze sportschool heeft nog geen vrijgegeven reviews."
-              : "Geen reviews gevonden met deze filters."}
+              ? "Nog geen reviews."
+              : "Geen reviews met dit filter."}
           </PanelEmpty>
         ) : (
           <PanelList>

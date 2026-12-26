@@ -21,7 +21,6 @@ export default async function NewLessonPage() {
       <PageHeader
         title="Les toevoegen"
         back={{ href: "/agenda", label: "Agenda" }}
-        description="Plan ook lessen waarvoor geen invalopdracht nodig is."
       />
       <Card>
         <CardContent className="pt-5">

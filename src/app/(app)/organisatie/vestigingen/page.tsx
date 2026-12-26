@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -55,7 +54,6 @@ export default async function VestigingenPage() {
     <Page width="narrow">
       <PageHeader
         back={{ href: "/organisatie", label: "Organisatie" }}
-        description="Elke vestiging heeft een eigen abonnement van € 5 per maand (excl. btw) na 30 dagen gratis."
         title="Vestigingen"
       />
 
@@ -104,9 +102,6 @@ export default async function VestigingenPage() {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Vestiging toevoegen</CardTitle>
-            <CardDescription>
-              Nieuwe vestigingen krijgen automatisch een gratis proefperiode.
-            </CardDescription>
           </CardHeader>
           <CardContent className="pt-0">
             <AddLocationForm cities={cities} />

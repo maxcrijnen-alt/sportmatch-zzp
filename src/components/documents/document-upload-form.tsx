@@ -126,7 +126,7 @@ export function DocumentUploadForm({ userId }: { userId: string }) {
         {isUploading ? "Uploaden…" : "Document uploaden"}
       </Button>
       <p className="text-xs text-muted-foreground">
-        Documenten worden handmatig gecontroleerd. Upload geen identiteitsbewijs.
+        We controleren handmatig. Upload geen identiteitsbewijs.
       </p>
     </form>
   );

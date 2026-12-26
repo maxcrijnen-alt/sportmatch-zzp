@@ -56,8 +56,8 @@ export function ApplyForm({
           <legend className="text-sm font-medium">Welke lessen neem je over?</legend>
           <p className="text-xs text-muted-foreground">
             {partialAllowed
-              ? "Je kunt één of meer direct aansluitende lessen kiezen."
-              : "Dit blok moet volledig door één instructeur worden overgenomen."}
+              ? "Kies één of meer aansluitende lessen."
+              : "Je neemt het hele blok over."}
           </p>
           {segments.map((segment) => (
             <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-card p-3 text-sm transition-colors hover:border-border-strong has-[:checked]:border-primary/40 has-[:checked]:bg-primary-soft" key={segment.id}>

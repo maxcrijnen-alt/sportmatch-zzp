@@ -52,13 +52,13 @@ function SubscriptionCard({
           </Badge>
         </div>
         <CardDescription>
-          {subscriptionStatusDescription(subscription)}
+          <span>{subscriptionStatusDescription(subscription)}</span>{" "}
+          <span>
+            {formatEuro(subscription.price_cents)} per maand excl. btw, maandelijks opzegbaar.
+          </span>
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 pt-0">
-        <p className="text-sm text-muted-foreground">
-          {formatEuro(subscription.price_cents)} per maand (excl. btw), maandelijks opzegbaar.
-        </p>
         {canManage ? (
           <div className="flex flex-wrap gap-2">
             {isDemo && (!hasAccess || subscription.status === "trial") ? (
@@ -81,7 +81,7 @@ function SubscriptionCard({
           </div>
         ) : (
           <p className="text-xs text-muted-foreground">
-            Alleen de eigenaar van de organisatie kan abonnementen beheren.
+            Alleen de eigenaar kan dit beheren.
           </p>
         )}
         {!isDemo && canManage && (!hasAccess || subscription.status === "trial") ? (
@@ -163,9 +163,6 @@ export default async function AbonnementPage({ searchParams }: {
   return (
     <Page width="narrow">
       <PageHeader
-        description={
-          orgContext ? "Elke vestiging heeft een eigen abonnement." : undefined
-        }
         title="Abonnement"
       />
 
@@ -179,11 +176,11 @@ export default async function AbonnementPage({ searchParams }: {
         </Alert>
       ) : null}
       <Alert className="py-3">
-        <AlertTitle className="text-sm">Toegang en looptijd</AlertTitle>
+        <AlertTitle className="text-sm">Als je abonnement verloopt</AlertTitle>
         <AlertDescription className="text-xs leading-5">
-          Bij een verlopen abonnement blijven bestaande afspraken zichtbaar,
-          maar zijn reageren, chatten, plaatsen en bevestigen geblokkeerd. Bij
-          een mislukte betaling geldt een hersteltermijn van 14 dagen.
+          Je afspraken blijven zichtbaar, maar je kunt niet meer reageren,
+          chatten, plaatsen of bevestigen. Mislukt een betaling, dan heb je 14
+          dagen om dat te herstellen.
         </AlertDescription>
       </Alert>
 

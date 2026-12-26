@@ -96,6 +96,17 @@ export function nextLessonDate(
   });
 }
 
+/** All dates of which the lesson has not ended yet, in chronological order. */
+export function remainingLessonDates(
+  job: RecurringSchedule & { end_time: string },
+  now: Date,
+) {
+  return occurrenceDates(job).filter((date) => {
+    const end = amsterdamDateTimeToInstant(date, job.end_time);
+    return end !== null && end > now;
+  });
+}
+
 export function hasRemainingLesson(
   job: RecurringSchedule & { end_time: string },
   now: Date,

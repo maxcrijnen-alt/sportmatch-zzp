@@ -130,9 +130,6 @@ export function CandidateFilters({
         <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
           <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />
           Meer filters
-          <span className="text-xs font-normal text-muted-foreground group-open:hidden">
-            lesvorm, beschikbaarheid, beoordeling, ervaring, afstand
-          </span>
         </summary>
         <div className="grid gap-2 border-t border-border p-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className={labelClass}>

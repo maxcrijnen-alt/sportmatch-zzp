@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { choiceChipClassName, FormSection } from "@/components/ui/form-section";
 import { Textarea } from "@/components/ui/textarea";
+import { BIO_MAX_LENGTH } from "@/lib/profile/bio";
 import { instructorStatusLabels } from "@/lib/labels";
 import {
   updateInstructorDetailsAction,
@@ -222,11 +223,7 @@ export function InstructorDetailsForm({
 
         {visibleLessonTypes.length > 0 ? (
           <div className="space-y-1.5">
-            <Label>Lesvormen</Label>
-            <p className="text-xs text-muted-foreground">
-              Optioneel. Kies de lesvormen waarvoor sportscholen je gericht mogen
-              uitnodigen.
-            </p>
+            <Label>Lesvormen (optioneel)</Label>
             <div className="flex flex-wrap gap-2">
               {visibleLessonTypes.map((lessonType) => (
                 <label
@@ -249,7 +246,18 @@ export function InstructorDetailsForm({
         ) : null}
       </FormSection>
 
-      <FormSection title="Ervaring en omschrijving">
+      <FormSection title="Over jou">
+        <div className="space-y-1.5">
+          <Label htmlFor="bio">Korte bio (optioneel)</Label>
+          <Textarea
+            defaultValue={details.bio}
+            id="bio"
+            maxLength={BIO_MAX_LENGTH}
+            name="bio"
+            placeholder="Wie ben je en wat maakt jouw lessen bijzonder?"
+            rows={2}
+          />
+        </div>
         <div className="space-y-1.5">
           <Label htmlFor="workExperience">Werkervaring</Label>
           <Textarea

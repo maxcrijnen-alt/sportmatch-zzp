@@ -229,7 +229,6 @@ export default async function BerichtenPage({
   return (
     <Page width="medium">
       <PageHeader
-        description="Contactgegevens worden pas gedeeld na definitieve bevestiging."
         title="Berichten"
       />
 

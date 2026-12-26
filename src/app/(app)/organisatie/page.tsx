@@ -99,7 +99,7 @@ export default async function OrganisatiePage() {
             <div className="min-w-0">
               <p className="text-sm font-medium">Vestigingen</p>
               <p className="text-xs text-muted-foreground">
-                {orgContext.locations.length} locatie{orgContext.locations.length === 1 ? "" : "s"} · beheer locaties en abonnementen.
+                {orgContext.locations.length} locatie{orgContext.locations.length === 1 ? "" : "s"} 
               </p>
             </div>
           </div>
@@ -114,8 +114,7 @@ export default async function OrganisatiePage() {
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Organisatiegegevens</CardTitle>
           <CardDescription>
-            Contactgegevens worden pas met instructeurs gedeeld na een
-            bevestigde opdracht.
+            Contactgegevens delen we pas na bevestiging.
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-0">
@@ -127,16 +126,14 @@ export default async function OrganisatiePage() {
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Vaste aanname melden</CardTitle>
           <CardDescription>
-            Heb je een instructeur die je via het platform hebt leren kennen
-            binnen 6 maanden vast aangenomen? Meld het hier. Er geldt een
-            eenmalige conversievergoeding van € 50 (excl. btw).
+            Instructeur via SportMatch binnen 6 maanden vast in dienst? Dan geldt
+            eenmalig € 50 (excl. btw).
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 pt-0">
           {knownInstructors.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Zodra je bevestigde opdrachten met instructeurs hebt gehad, kun je
-              hier een vaste aanname melden.
+              Dit kan na je eerste bevestigde opdracht.
             </p>
           ) : (
             <ConversionFeeForm instructors={knownInstructors} />

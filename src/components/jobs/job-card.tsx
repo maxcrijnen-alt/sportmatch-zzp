@@ -12,22 +12,11 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DateBadge } from "@/components/ui/date-badge";
-import { formatDate, formatTime, jobTypeLabels } from "@/lib/labels";
+import { JobStatusIndicator } from "@/components/jobs/job-status-indicator";
+import type { AgendaEventState } from "@/lib/agenda/types";
+import { formatShortDate, formatTime, jobTypeLabels } from "@/lib/labels";
 import { describePay, type JobWithRelations } from "@/lib/jobs/queries";
 import type { OpenJobMatch } from "@/types/database";
-
-function minutesBetween(start: string, end: string) {
-  const [startHour, startMinute] = start.slice(0, 5).split(":").map(Number);
-  const [endHour, endMinute] = end.slice(0, 5).split(":").map(Number);
-  return Math.max(0, endHour * 60 + endMinute - startHour * 60 - startMinute);
-}
-
-function formatDuration(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
-  if (!hours) return `${remainder} min`;
-  return remainder ? `${hours} u ${remainder} min` : `${hours} u`;
-}
 
 export function JobCard({
   job,
@@ -36,6 +25,7 @@ export function JobCard({
   href,
   actionHref,
   actionLabel,
+  status,
 }: {
   job: JobWithRelations;
   date?: string;
@@ -43,23 +33,21 @@ export function JobCard({
   href: string;
   actionHref?: string;
   actionLabel?: string;
+  /** Status van de eigen reactie, als die er is. */
+  status?: { state: AgendaEventState; label?: string };
 }) {
   const isUrgent = job.job_type === "urgent_substitute";
   const hasWarnings =
     match &&
     (match.within_travel_distance === false ||
       match.missing_qualifications.length > 0);
-  const durationMinutes = job.segments?.length
-    ? job.segments.reduce(
-        (total, segment) =>
-          total + minutesBetween(segment.start_time, segment.end_time),
-        0,
-      )
-    : minutesBetween(job.start_time, job.end_time);
-  const lessonLabel =
-    job.custom_lesson_type || job.lesson_type?.name || "Lesvorm niet opgegeven";
-
-  const applied = actionLabel === "Reactie bekijken";
+  // Alleen wat de titel nog niet zegt.
+  const title = job.title.toLowerCase();
+  const lessonLabel = [job.sport?.name, job.custom_lesson_type || job.lesson_type?.name]
+    .filter((name) => name && !title.includes(name.toLowerCase()))
+    .filter((name, index, names) => names.indexOf(name) === index)
+    .join(" · ");
+  const applied = Boolean(status);
 
   return (
     <Card className="group relative transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-raised">
@@ -67,20 +55,16 @@ export function JobCard({
         <DateBadge className="hidden sm:flex" date={date} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant={isUrgent ? "destructive" : "secondary"}>
-              {isUrgent ? <Zap className="h-3 w-3" /> : null}
-              {jobTypeLabels[job.job_type]}
-            </Badge>
-            {job.sport ? (
-              <Badge variant="default">
-                {job.sport.name}
-                {lessonLabel.toLowerCase() !== job.sport.name.toLowerCase()
-                  ? ` · ${lessonLabel}`
-                  : ""}
+            {status ? (
+              <JobStatusIndicator label={status.label} size="sm" state={status.state} />
+            ) : null}
+            {isUrgent ? (
+              <Badge variant="destructive">
+                <Zap className="h-3 w-3" />
+                {jobTypeLabels[job.job_type]}
               </Badge>
-            ) : (
-              <Badge variant="outline">{lessonLabel}</Badge>
-            )}
+            ) : null}
+            {lessonLabel ? <Badge variant="default">{lessonLabel}</Badge> : null}
             {match?.match_score != null ? (
               <Badge variant="accent">Match {Math.round(match.match_score)}%</Badge>
             ) : null}
@@ -96,19 +80,14 @@ export function JobCard({
           <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
             <span className="inline-flex items-center gap-1.5 sm:hidden">
               <CalendarDays className="h-3.5 w-3.5" />
-              {formatDate(date)}
+              {formatShortDate(date)}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5" />
               <span className="tabular-nums">
                 {formatTime(job.start_time)}–{formatTime(job.end_time)}
               </span>
-              <span className="text-muted-foreground/70">
-                ·{" "}
-                {job.segments?.length > 1
-                  ? `${job.segments.length} lessen · ${formatDuration(durationMinutes)}`
-                  : formatDuration(durationMinutes)}
-              </span>
+              {job.segments?.length > 1 ? ` · ${job.segments.length} lessen` : ""}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <MapPin className="h-3.5 w-3.5" />
@@ -122,8 +101,7 @@ export function JobCard({
             <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
               <Building2 className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">
-                {job.organization?.name ?? "Sportschool"} ·{" "}
-                {job.location?.name ?? "Vestiging onbekend"}
+                {job.organization?.name ?? "Sportschool"}
               </span>
             </span>
           </div>
@@ -131,8 +109,8 @@ export function JobCard({
             <p className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-warning-soft px-2 py-1 text-xs font-medium text-amber-800">
               <AlertTriangle className="h-3.5 w-3.5" />
               {match?.within_travel_distance === false
-                ? "Buiten je ingestelde reisafstand"
-                : "Je mist een gevraagd diploma"}
+                ? "Buiten je reisafstand"
+                : "Gevraagd diploma ontbreekt"}
             </p>
           ) : null}
         </div>

@@ -5,12 +5,8 @@ import {
   ArrowRight,
   Building2,
   CalendarCheck,
-  CheckCircle2,
   ClipboardList,
-  Eye,
   Filter,
-  MessageSquare,
-  ShieldCheck,
   Timer,
   UserCheck,
   Users,
@@ -18,92 +14,49 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BRAND } from "@/lib/branding";
 
 export const metadata: Metadata = {
   title: "Voor sportscholen en organisaties",
 };
 
-const exampleJobs = [
-  {
-    title: "Spinning-instructeur voor vanavond",
-    meta: "Spoed · 19:00 · Utrecht",
-    text: "Plaats de les, het niveau, de vergoeding en de locatie. Instructeurs reageren met beschikbaarheid en eventuele vragen.",
-  },
-  {
-    title: "Yoga-vervanging voor 6 weken",
-    meta: "Terugkerend · dinsdagochtend · Den Haag",
-    text: "Leg direct vast welke reeks het is, wat het tarief is en welke ervaring belangrijk is.",
-  },
-  {
-    title: "Fitnesscoach voor tijdelijke drukte",
-    meta: "Tijdelijk · 3 dagen per week · Rotterdam",
-    text: "Gebruik het platform ook voor langere opdrachten, tijdelijke functies en vaste vacatures.",
-  },
-];
-
 const startSteps = [
-  {
-    icon: Building2,
-    title: "Maak je organisatie aan",
-    text: "Voeg je sportschool en vestigingen toe en houd opdrachten centraal bij.",
-  },
-  {
-    icon: ClipboardList,
-    title: "Plaats een duidelijke opdracht",
-    text: "Kies sport, datum, tijd, locatie, vergoeding en wat iemand moet kunnen. Hoe concreter, hoe beter de reacties.",
-  },
-  {
-    icon: CalendarCheck,
-    title: "Vergelijk en bevestig",
-    text: "Bekijk reacties op afstand, ervaring, documenten en beoordeling. Bevestig pas als beide partijen akkoord zijn.",
-  },
+  { icon: Building2, title: "Maak je organisatie aan" },
+  { icon: ClipboardList, title: "Plaats een opdracht" },
+  { icon: CalendarCheck, title: "Vergelijk en bevestig" },
 ];
 
 const benefits = [
   {
     icon: Timer,
-    title: "Spoed-inval sneller geregeld",
-    text: "Zet een open plek direct online en geef instructeurs genoeg informatie om meteen te reageren.",
+    title: "Snel inval geregeld",
+    text: "Een open plek staat direct online.",
   },
   {
     icon: Filter,
-    title: "Gerichter kandidaten vergelijken",
-    text: "Bekijk beschikbaarheid, reisafstand, specialisatie, ervaring, badges en beoordeling op één plek.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Meer grip op vertrouwen",
-    text: "Documentbadges, reviews en digitale bevestiging helpen om minder op losse appjes te leunen.",
+    title: "Makkelijk vergelijken",
+    text: "Afstand, ervaring, badges en reviews naast elkaar.",
   },
   {
     icon: Users,
-    title: "Handig voor meerdere vestigingen",
-    text: "Werk met meerdere vestigingen zonder dat het overzicht versnipperd raakt.",
-  },
-  {
-    icon: MessageSquare,
-    title: "Communicatie blijft bij de opdracht",
-    text: "Chat over beschikbaarheid, tarief en praktische details voordat contactgegevens worden gedeeld.",
+    title: "Al je vestigingen",
+    text: "Eén overzicht voor al je roosters.",
   },
   {
     icon: UserCheck,
-    title: "Van inval naar vaste poule",
-    text: "Bouw na opdrachten reviews en vaste relaties op met instructeurs die goed bij je club passen.",
+    title: "Je eigen poule",
+    text: "Bewaar instructeurs die goed bij je passen.",
   },
 ];
 
 const audiences = [
-  "Sportscholen en fitnesscentra",
+  "Sportscholen",
   "Boutique gyms",
   "Yogastudio's",
   "Sportverenigingen",
   "Zwembaden",
-  "Gemeenten en buurtsport",
-  "Hotels",
-  "Vakantieparken",
-  "Evenementenorganisaties",
+  "Gemeenten",
+  "Hotels en vakantieparken",
+  "Evenementen",
 ];
 
 export default function VoorSportscholenPage() {
@@ -118,10 +71,7 @@ export default function VoorSportscholenPage() {
             Vul je rooster sneller met beschikbare instructeurs.
           </h1>
           <p className="max-w-2xl text-lg leading-8 text-muted-foreground">
-            Gebruik {BRAND.name} voor spoed-inval, losse lessen, terugkerende
-            reeksen, tijdelijke functies en vaste vacatures. Je plaatst een
-            duidelijke opdracht, vergelijkt reacties en bevestigt pas wanneer de
-            afspraken kloppen.
+            Plaats een opdracht, vergelijk reacties en bevestig. Klaar.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link
@@ -133,7 +83,7 @@ export default function VoorSportscholenPage() {
             </Link>
             <Link
               href="/demo"
-              className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-auto")}
+              className={cn(buttonVariants({ size: "lg", variant: "outline" }), "w-full sm:w-auto")}
             >
               Bekijk demo als sportschool
             </Link>
@@ -144,98 +94,37 @@ export default function VoorSportscholenPage() {
           </p>
         </div>
 
-        <div className="rounded-xl border border-primary/20 bg-primary-soft p-5">
-          <p className="text-sm font-semibold text-primary">
-            Wat zie je in de demo?
-          </p>
-          <div className="mt-4 space-y-3">
-            {[
-              "Dashboard met open opdrachten, reacties en vestigingen.",
-              "Opdrachtflow met sport, datum, tijd, locatie en vergoeding.",
-              "Kandidaten, berichten en opvolging vanuit één omgeving.",
-            ].map((item) => (
-              <p className="flex gap-3 text-sm leading-6" key={item}>
-                <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-primary" />
-                <span>{item}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="mt-14">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight">
-              Voorbeelden waarvoor je het gebruikt
-            </h2>
-            <p className="mt-2 max-w-2xl text-muted-foreground">
-              Niet alleen voor nood. Ook voor terugkerende lessen en tijdelijke
-              bezetting wordt de vraag meteen concreet.
-            </p>
-          </div>
-          <Link
-            href="/demo"
-            className={cn(buttonVariants(), "w-full sm:w-auto")}
-          >
-            Bekijk demo als sportschool
-          </Link>
-        </div>
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
-          {exampleJobs.map((job) => (
-            <Card key={job.title}>
-              <CardHeader>
-                <CardTitle className="text-lg">{job.title}</CardTitle>
-                <p className="text-sm text-muted-foreground">{job.meta}</p>
-              </CardHeader>
-              <CardContent className="text-sm leading-6 text-muted-foreground">
-                {job.text}
-              </CardContent>
-            </Card>
+        <ol className="space-y-3 rounded-xl border border-primary/20 bg-primary-soft p-5">
+          {startSteps.map((step, index) => (
+            <li
+              className="flex items-center gap-4 rounded-lg border border-border bg-card p-4"
+              key={step.title}
+            >
+              <step.icon className="h-6 w-6 shrink-0 text-primary" />
+              <span className="font-semibold">{step.title}</span>
+              <span className="ml-auto text-sm text-muted-foreground">{index + 1}</span>
+            </li>
           ))}
-        </div>
+        </ol>
       </section>
 
-      <section className="mt-14 grid gap-4 md:grid-cols-3">
-        {startSteps.map((step, index) => (
-          <div className="rounded-lg border border-border bg-card p-5" key={step.title}>
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <step.icon className="h-7 w-7 text-primary" />
-              <span className="text-sm text-muted-foreground">0{index + 1}</span>
-            </div>
-            <h2 className="font-semibold">{step.title}</h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              {step.text}
+      <section className="mt-12 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {benefits.map((benefit) => (
+          <div
+            className="rounded-xl border border-border bg-card p-4 shadow-card sm:p-5"
+            key={benefit.title}
+          >
+            <benefit.icon className="mb-3 h-6 w-6 text-primary" />
+            <h2 className="font-semibold leading-snug">{benefit.title}</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+              {benefit.text}
             </p>
           </div>
         ))}
       </section>
 
-      <section className="mt-14 grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">
-            Minder losse berichten, meer overzicht
-          </h2>
-          <p className="mt-3 text-muted-foreground">
-            De winst zit vooral in duidelijkheid: wie is beschikbaar, wat is
-            afgesproken en welke kandidaten passen bij je les of vestiging?
-          </p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {benefits.map((benefit) => (
-            <div key={benefit.title}>
-              <benefit.icon className="mb-3 h-7 w-7 text-primary" />
-              <h3 className="font-semibold">{benefit.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                {benefit.text}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-14">
-        <h2 className="text-xl font-semibold">Geschikt voor</h2>
+      <section className="mt-10">
+        <h2 className="text-base font-semibold">Geschikt voor</h2>
         <div className="mt-4 flex flex-wrap gap-2">
           {audiences.map((audience) => (
             <span
@@ -251,37 +140,11 @@ export default function VoorSportscholenPage() {
       <Alert className="mt-12" variant="info">
         <AlertTitle>Jullie blijven zelf verantwoordelijk</AlertTitle>
         <AlertDescription>
-          {BRAND.name} controleert documenten ter ondersteuning, maar dit is
-          geen absolute garantie. Als organisatie blijf je zelf verantwoordelijk
-          voor geschiktheid, veiligheid, contractvorm, arbeidsrelatie en naleving
-          van wet- en regelgeving.
+          Documentcontrole is ondersteunend en geen garantie. Jullie beoordelen
+          zelf geschiktheid, contractvorm, arbeidsrelatie en naleving van wet- en
+          regelgeving.
         </AlertDescription>
       </Alert>
-
-      <section className="mt-12 flex flex-col gap-4 rounded-lg border border-border bg-muted/40 p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-primary">
-            <Eye className="h-4 w-4" /> Eerst zien, dan starten
-          </div>
-          <h2 className="text-xl font-semibold">Bekijk de sportschool-demo</h2>
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            De demo vult de login automatisch in. Daarna kun je dashboard,
-            opdrachten, kandidaten en berichten bekijken.
-          </p>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Link
-            href="/demo"
-            className={cn(buttonVariants(), "w-full sm:w-auto")}
-          >Bekijk demo als sportschool</Link>
-          <Link
-            href="/registreren?rol=organisatie"
-            className={cn(buttonVariants(), "w-full sm:w-auto")}
-          >
-            Start 30 dagen gratis
-          </Link>
-        </div>
-      </section>
     </div>
   );
 }

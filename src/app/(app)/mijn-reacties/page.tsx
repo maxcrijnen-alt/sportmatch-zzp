@@ -3,32 +3,29 @@ import { RespondInvitationForm } from "@/components/jobs/respond-invitation-form
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Inbox } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { CalendarCheck, Inbox, Mail, Send } from "lucide-react";
+import { JobStatusIndicator } from "@/components/jobs/job-status-indicator";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Page, PageHeader } from "@/components/ui/page";
+  Page,
+  PageHeader,
+  Panel,
+  PanelHeader,
+  PanelList,
+} from "@/components/ui/page";
 import { getSessionProfile } from "@/lib/auth/session";
 import {
-  applicationStatusLabels,
-  formatDate,
+  formatShortDate,
   formatTime,
-  jobStatusLabels,
-  jobTypeLabels,
 } from "@/lib/labels";
-import {
-  withdrawApplicationAction,
-} from "@/lib/jobs/actions";
+import { withdrawApplicationAction } from "@/lib/jobs/actions";
+import { deriveInstructorState } from "@/lib/jobs/instructor-state";
 import { createClient } from "@/lib/supabase/server";
+import type { AgendaEventState } from "@/lib/agenda/types";
 import type {
   Job,
   JobApplication,
-  JobConfirmation,
   JobInvitation,
 } from "@/types/database";
 
@@ -45,11 +42,59 @@ interface JobSummary
   location: { city: { name: string } | null } | null;
 }
 
+interface AgreementRow {
+  id: string;
+  job_id: string;
+  confirmed_at: string | null;
+  job: JobSummary | null;
+}
+
 const JOB_SUMMARY_SELECT = `
   id, title, starts_on, start_time, end_time, job_type, status,
   recurrence:job_recurrence_rules(interval_weeks,ends_on,occurrence_count),
   location:organization_locations (city:cities (name))
 `;
+
+/** Eén opdracht met de status als duidelijk vakje ervoor. */
+function ResponseRow({
+  job,
+  jobId,
+  status,
+  children,
+}: {
+  job: JobSummary | null;
+  jobId: string;
+  status?: { state: AgendaEventState; label?: string };
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
+      <div className="min-w-0 flex-1 basis-52">
+        <Link
+          className="text-sm font-semibold text-foreground hover:text-primary"
+          href={`/opdrachten/${jobId}`}
+        >
+          {job?.title ?? "Opdracht"}
+        </Link>
+        {job ? (
+          <p className="text-[13px] text-muted-foreground">
+            {[
+              formatShortDate(job.starts_on),
+              `${formatTime(job.start_time)}–${formatTime(job.end_time)}`,
+              job.location?.city?.name,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        ) : null}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {status ? <JobStatusIndicator label={status.label} state={status.state} /> : null}
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export default async function MijnReactiesPage() {
   const profile = await getSessionProfile();
@@ -59,24 +104,32 @@ export default async function MijnReactiesPage() {
     redirect("/login");
   }
 
-  const [applicationsResult, invitationsResult, confirmationsResult] =
-    await Promise.all([
-      supabase
-        .from("job_applications")
-        .select(`*, job:jobs (${JOB_SUMMARY_SELECT})`)
-        .eq("instructor_id", profile.id)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("job_invitations")
-        .select(`*, job:jobs (${JOB_SUMMARY_SELECT})`)
-        .eq("instructor_id", profile.id)
-        .eq("status", "pending"),
-      supabase
-        .from("job_confirmations")
-        .select(`*, job:jobs (${JOB_SUMMARY_SELECT})`)
-        .eq("instructor_id", profile.id)
-        .not("confirmed_at", "is", null),
-    ]);
+  const [
+    applicationsResult,
+    invitationsResult,
+    confirmationsResult,
+    segmentConfirmationsResult,
+  ] = await Promise.all([
+    supabase
+      .from("job_applications")
+      .select(`*, job:jobs (${JOB_SUMMARY_SELECT})`)
+      .eq("instructor_id", profile.id)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("job_invitations")
+      .select(`*, job:jobs (${JOB_SUMMARY_SELECT})`)
+      .eq("instructor_id", profile.id)
+      .eq("status", "pending"),
+    supabase
+      .from("job_confirmations")
+      .select(`*, job:jobs (${JOB_SUMMARY_SELECT})`)
+      .eq("instructor_id", profile.id),
+    supabase
+      .from("job_segment_confirmations")
+      .select(`id, job_id, confirmed_at, job:jobs (${JOB_SUMMARY_SELECT})`)
+      .eq("instructor_id", profile.id)
+      .is("cancelled_at", null),
+  ]);
 
   const applications =
     (applicationsResult.data as unknown as (JobApplication & {
@@ -89,167 +142,121 @@ export default async function MijnReactiesPage() {
       job?.status === "open" && hasRemainingLesson(job, new Date()) &&
       !applications.some((application) => application.job_id === job.id),
     );
-  const confirmations =
-    (confirmationsResult.data as unknown as (JobConfirmation & {
-      job: JobSummary | null;
-    })[]) ?? [];
-
-  const JobLine = ({ job }: { job: JobSummary | null }) =>
-    job ? (
-      <div className="text-sm text-muted-foreground">
-        {formatDate(job.starts_on)} · {formatTime(job.start_time)}–
-        {formatTime(job.end_time)} · {job.location?.city?.name ?? ""}
-      </div>
-    ) : null;
+  const agreements = [
+    ...((confirmationsResult.data as unknown as AgreementRow[] | null) ?? []),
+    ...((segmentConfirmationsResult.data as unknown as AgreementRow[] | null) ?? []),
+  ];
+  // Eén rij per opdracht, ook als er meerdere lessen bevestigd zijn.
+  const confirmations = Array.from(
+    new Map(
+      agreements
+        .filter((agreement) => agreement.confirmed_at)
+        .map((agreement) => [agreement.job_id, agreement]),
+    ).values(),
+  );
+  const confirmedJobIds = new Set(confirmations.map(({ job_id }) => job_id));
+  const selectedJobIds = new Set(
+    agreements.filter(({ confirmed_at }) => !confirmed_at).map(({ job_id }) => job_id),
+  );
+  // Bevestigde opdrachten staan al in de lijst erboven. Een reactie die nog
+  // loopt (bijvoorbeeld op een tweede les) blijft hier in te trekken.
+  const openApplications = applications.filter(
+    ({ job_id, status }) => status === "pending" || !confirmedJobIds.has(job_id),
+  );
 
   return (
     <Page width="medium">
       <PageHeader title="Mijn reacties" />
 
       {invitations.length > 0 ? (
-        <Card className="border-primary/30 ring-1 ring-primary/10">
-          <CardHeader className="flex-row items-center justify-between gap-3 border-b border-border py-3.5">
-            <CardTitle>Openstaande uitnodigingen</CardTitle>
-            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-muted px-1.5 text-xs font-semibold tabular-nums text-muted-foreground">
-              {invitations.length}
-            </span>
-          </CardHeader>
-          <CardContent className="space-y-0 py-1">
+        <Panel className="border-primary/30 ring-1 ring-primary/10">
+          <PanelHeader
+            count={invitations.length}
+            icon={Mail}
+            iconClassName="bg-primary-soft text-primary"
+            title="Uitnodigingen"
+          />
+          <PanelList>
             {invitations.map((invitation) => (
-              <div
-                className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3.5 first:border-t-0"
+              <ResponseRow
+                job={invitation.job}
+                jobId={invitation.job_id}
                 key={invitation.id}
               >
-                <div>
-                  <Link
-                    className="font-semibold text-foreground hover:text-primary"
-                    href={`/opdrachten/${invitation.job_id}`}
-                  >
-                    {invitation.job?.title}
-                  </Link>
-                  <JobLine job={invitation.job} />
-                </div>
                 <RespondInvitationForm id={invitation.id} />
-              </div>
+              </ResponseRow>
             ))}
-          </CardContent>
-        </Card>
+          </PanelList>
+        </Panel>
       ) : null}
 
       {confirmations.length > 0 ? (
-        <Card>
-          <CardHeader className="flex-row items-center justify-between gap-3 border-b border-border py-3.5">
-            <CardTitle>Bevestigde opdrachten</CardTitle>
-            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-muted px-1.5 text-xs font-semibold tabular-nums text-muted-foreground">
-              {confirmations.length}
-            </span>
-          </CardHeader>
-          <CardContent className="space-y-0 py-1">
+        <Panel>
+          <PanelHeader
+            count={confirmations.length}
+            icon={CalendarCheck}
+            iconClassName="bg-primary-soft text-primary"
+            title="Bevestigd"
+          />
+          <PanelList>
             {confirmations.map((confirmation) => (
-              <div
-                className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3.5 first:border-t-0"
+              <ResponseRow
+                job={confirmation.job}
+                jobId={confirmation.job_id}
                 key={confirmation.id}
-              >
-                <div>
-                  <Link
-                    className="font-semibold text-foreground hover:text-primary"
-                    href={`/opdrachten/${confirmation.job_id}`}
-                  >
-                    {confirmation.job?.title}
-                  </Link>
-                  <JobLine job={confirmation.job} />
-                </div>
-                {confirmation.job ? (
-                  <Badge
-                    variant={
-                      confirmation.job.status === "confirmed"
-                        ? "success"
-                        : confirmation.job.status === "cancelled"
-                          ? "destructive"
-                          : "muted"
-                    }
-                  >
-                    {jobStatusLabels[confirmation.job.status]}
-                  </Badge>
-                ) : null}
-              </div>
+                status={deriveInstructorState({
+                  jobStatus: confirmation.job?.status ?? "confirmed",
+                  confirmed: true,
+                })}
+              />
             ))}
-          </CardContent>
-        </Card>
+          </PanelList>
+        </Panel>
       ) : null}
 
-      <Card>
-        <CardHeader className="flex-row items-center justify-between gap-3 border-b border-border py-3.5">
-          <CardTitle>Reacties</CardTitle>
-          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-muted px-1.5 text-xs font-semibold tabular-nums text-muted-foreground">
-            {applications.length}
-          </span>
-        </CardHeader>
-        <CardContent className="space-y-0 py-1">
-          {applications.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <Inbox className="h-8 w-8 text-muted-foreground" />
-              <div>
-                <p className="font-medium">Je hebt nog niet gereageerd</p>
-                <p className="mt-1 max-w-md text-sm leading-5 text-muted-foreground">
-                  Open passende opdrachten en reageer wanneer datum, locatie,
-                  vergoeding en verwachtingen goed aansluiten.
-                </p>
-              </div>
-              <Link
-                href="/opdrachten"
-                className={buttonVariants({ variant: "outline" })}
-              >Opdrachten bekijken</Link>
-            </div>
+      {openApplications.length > 0 || confirmations.length === 0 ? (
+        <Panel>
+          <PanelHeader count={openApplications.length} icon={Send} title="Reacties" />
+          {openApplications.length === 0 ? (
+            <EmptyState
+              action={
+                <Link
+                  href="/opdrachten"
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  Opdrachten bekijken
+                </Link>
+              }
+              className="py-8"
+              icon={Inbox}
+              title="Nog geen reacties"
+            />
           ) : (
-            applications.map((application) => (
-              <div
-                className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3.5 first:border-t-0"
-                key={application.id}
-              >
-                <div>
-                  <Link
-                    className="font-semibold text-foreground hover:text-primary"
-                    href={`/opdrachten/${application.job_id}`}
-                  >
-                    {application.job?.title}
-                  </Link>
-                  <JobLine job={application.job} />
-                  {application.job ? (
-                    <p className="text-xs text-muted-foreground">
-                      {jobTypeLabels[application.job.job_type]}
-                    </p>
-                  ) : null}
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge
-                    variant={
-                      application.status === "accepted"
-                        ? "success"
-                        : application.status === "rejected"
-                          ? "destructive"
-                          : application.status === "withdrawn"
-                            ? "muted"
-                            : "secondary"
-                    }
-                  >
-                    {applicationStatusLabels[application.status]}
-                  </Badge>
+            <PanelList>
+              {openApplications.map((application) => (
+                <ResponseRow
+                  job={application.job}
+                  jobId={application.job_id}
+                  key={application.id}
+                  status={deriveInstructorState({
+                    jobStatus: application.job?.status ?? "open",
+                    applicationStatus: application.status,
+                    selected: selectedJobIds.has(application.job_id),
+                  })}
+                >
                   {application.status === "pending" ? (
-                    <form
-                      action={withdrawApplicationAction.bind(null, application.id)}
-                    >
+                    <form action={withdrawApplicationAction.bind(null, application.id)}>
                       <Button size="sm" type="submit" variant="ghost">
                         Intrekken
                       </Button>
                     </form>
                   ) : null}
-                </div>
-              </div>
-            ))
+                </ResponseRow>
+              ))}
+            </PanelList>
           )}
-        </CardContent>
-      </Card>
+        </Panel>
+      ) : null}
     </Page>
   );
 }

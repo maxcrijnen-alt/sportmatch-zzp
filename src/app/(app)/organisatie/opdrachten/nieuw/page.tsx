@@ -227,9 +227,8 @@ export default async function NieuweOpdrachtPage({
         <Alert variant="warning">
           <AlertTitle>Geen vestiging met actieve toegang</AlertTitle>
           <AlertDescription>
-            Om een opdracht te plaatsen heeft minimaal één vestiging een actieve
-            proefperiode of een actief abonnement nodig. Bekijk je abonnementen
-            op de abonnementspagina.
+            Plaatsen kan alleen met een actieve proefperiode of een actief
+            abonnement.
           </AlertDescription>
         </Alert>
       ) : (
@@ -241,8 +240,7 @@ export default async function NieuweOpdrachtPage({
                   Start vanuit een sjabloon
                 </CardTitle>
                 <CardDescription>
-                  De datum blijft leeg; les- en bloktijden uit het sjabloon kun
-                  je aanpassen.
+                  Kies alleen nog een datum.
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-wrap gap-2 pt-0">

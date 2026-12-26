@@ -177,6 +177,8 @@ export default async function CandidateProfilePage({
   const { stars: reviewStars, sort: reviewSort } = parseReviewFilters(query);
   const visibleReviews = filterAndSortReviews(reviews, reviewStars, reviewSort);
   const age = details.age;
+  const bio = details.bio?.trim();
+  const workExperience = details.work_experience?.trim();
   const cityName =
     candidate.custom_city || (cityResult.data?.name as string | undefined) || null;
   const hasValidVog = vogResult.data === true;
@@ -187,7 +189,6 @@ export default async function CandidateProfilePage({
   const backHref = isOwnPreview
     ? "/profiel"
     : `/organisatie/kandidaten${backQuery ? `?${backQuery}` : ""}`;
-  const reviewResetHref = `/organisatie/kandidaten/${instructorId}${backQuery ? `?${backQuery}` : ""}#reviews`;
 
   const sportNames = sportNamesResult.data ?? [];
   const lessonNames = lessonNamesResult.data ?? [];
@@ -306,10 +307,27 @@ export default async function CandidateProfilePage({
         <div className="space-y-4 lg:space-y-6">
           <Panel>
             <PanelHeader icon={UserRound} title="Over mij" />
-            <p className="whitespace-pre-line px-4 py-3.5 text-sm leading-6 text-foreground/85 sm:px-5">
-              {details.work_experience?.trim() ||
-                "Deze instructeur heeft nog geen omschrijving toegevoegd."}
-            </p>
+            {bio || workExperience ? (
+              <div className="space-y-4 px-4 py-3.5 text-sm leading-6 sm:px-5">
+                {bio ? (
+                  <p className="whitespace-pre-line font-medium">{bio}</p>
+                ) : null}
+                {workExperience ? (
+                  <div>
+                    {bio ? (
+                      <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Werkervaring
+                      </h3>
+                    ) : null}
+                    <p className="whitespace-pre-line text-foreground/85">
+                      {workExperience}
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <PanelEmpty>Nog geen omschrijving.</PanelEmpty>
+            )}
           </Panel>
 
           <Panel className="scroll-mt-24" id="reviews">
@@ -322,8 +340,9 @@ export default async function CandidateProfilePage({
             {showReviewFilters ? (
               <div className="border-b border-border bg-subtle px-4 py-3 sm:px-5">
                 <ReviewFilters
-                  hiddenParams={Object.fromEntries(backParams)}
-                  resetHref={reviewResetHref}
+                  basePath={`/organisatie/kandidaten/${instructorId}`}
+                  hash="#reviews"
+                  params={Object.fromEntries(backParams)}
                   sort={reviewSort}
                   stars={reviewStars}
                 />
@@ -333,7 +352,7 @@ export default async function CandidateProfilePage({
               <PanelEmpty>
                 {reviews.length === 0
                   ? "Nog geen ontvangen reviews."
-                  : "Geen reviews gevonden met deze filters."}
+                  : "Geen reviews met dit filter."}
               </PanelEmpty>
             ) : (
               <PanelList>

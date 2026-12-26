@@ -86,7 +86,7 @@ export function InstructorOnboardingForm({
             type="tel"
           />
           <p className="text-xs text-muted-foreground">
-            Alleen zichtbaar voor organisaties na een bevestigde opdracht.
+            Zichtbaar na een bevestigde opdracht.
           </p>
         </div>
         <div className="space-y-1.5">
@@ -123,7 +123,7 @@ export function InstructorOnboardingForm({
             />
           ) : null}
           <p className="text-xs text-muted-foreground">
-            Andere gebruikers zien alleen je plaats, nooit je adres.
+            Anderen zien alleen je plaats.
           </p>
         </div>
         <div className="space-y-1.5">
@@ -206,8 +206,8 @@ export function InstructorOnboardingForm({
             <Input id="btwNumber" name="btwNumber" placeholder="NL123456789B01" />
           </div>
           <p className="text-xs text-muted-foreground sm:col-span-2">
-            Verplicht als je als zzp&apos;er op opdrachten wilt reageren. Je
-            blijft zelf verantwoordelijk voor belastingen en verzekeringen.
+            Nodig om als zzp&apos;er te reageren. Belastingen en verzekeringen
+            regel je zelf.
           </p>
         </div>
       ) : null}
@@ -236,11 +236,7 @@ export function InstructorOnboardingForm({
 
       {visibleLessonTypes.length > 0 ? (
         <div className="space-y-1.5">
-          <Label>Lesvormen waarin je inzetbaar bent (optioneel)</Label>
-          <p className="text-xs text-muted-foreground">
-            Dit helpt sportscholen je gerichter uit te nodigen. Zonder keuze
-            blijf je als algemene specialist voor de sport vindbaar.
-          </p>
+          <Label>Lesvormen (optioneel)</Label>
           <div className="flex flex-wrap gap-2">
             {visibleLessonTypes.map((lessonType) => (
               <label

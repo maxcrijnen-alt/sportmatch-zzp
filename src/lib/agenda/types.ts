@@ -35,6 +35,8 @@ export interface AgendaEvent {
   instructorName: string;
   rosterInstructorName?: string;
   detailHref: string;
+  /** Directe actie naast de detaillink, bijvoorbeeld aanmelden. */
+  action?: { href: string; label: string };
 }
 
 export interface AgendaQueryContext {

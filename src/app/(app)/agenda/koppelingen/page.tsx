@@ -15,7 +15,6 @@ export default async function SourcesPage() {
       <PageHeader
         title="Roosterbronnen"
         back={{ href: "/agenda", label: "Agenda" }}
-        description="Beheer per vestiging een afgebakend voorbeeldrooster. Je eigen lessen voeg je rechtstreeks toe in de agenda."
       />
       <Card>
         <CardHeader>
@@ -31,15 +30,13 @@ export default async function SourcesPage() {
             </div>
           ))}
           <p className="text-sm">
-            Livekoppelingen zijn nog niet beschikbaar. Er worden geen
-            API-sleutels gevraagd of externe gegevens opgehaald.
+            Livekoppelingen zijn nog niet beschikbaar.
           </p>
         </CardContent>
       </Card>
       <p className="text-sm text-muted-foreground">
-        Het voorbeeld bevat 12 synthetische lessen, verdeeld over vier weken
-        vanaf de eerste synchronisatie. Herhalen maakt geen dubbele lessen.
-        Voorbeeldlessen kunnen geen echte invalopdracht publiceren.
+        Probeer het met 12 synthetische lessen, verdeeld over vier weken. Daar
+        kun je geen echte invalopdracht van maken.
       </p>
       {org.locations.map((location) => {
         const source = sources.find(

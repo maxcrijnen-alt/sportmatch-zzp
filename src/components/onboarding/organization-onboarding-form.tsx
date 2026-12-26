@@ -75,8 +75,8 @@ export function OrganizationOnboardingForm({ cities }: { cities: City[] }) {
       <fieldset className="space-y-3">
         <legend className="text-sm font-semibold">Eerste vestiging</legend>
         <p className="text-xs text-muted-foreground">
-          Elke vestiging heeft een eigen abonnement (€ 5 per maand na de gratis
-          proefperiode). Meer vestigingen toevoegen kan later.
+          Na de gratis proefperiode € 5 per maand per vestiging. Meer
+          vestigingen toevoegen kan later.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">

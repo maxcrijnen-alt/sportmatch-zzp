@@ -73,9 +73,7 @@ export default async function BeschikbaarheidPage() {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Wekelijkse beschikbaarheid</CardTitle>
-          <CardDescription>
-            Organisaties zien deze tijden bij je profiel.
-          </CardDescription>
+          <CardDescription>Zichtbaar op je profiel.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 pt-0">
           {rules.length === 0 ? (
@@ -116,9 +114,6 @@ export default async function BeschikbaarheidPage() {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Uitzonderingen</CardTitle>
-          <CardDescription>
-            Datums waarop je niet beschikbaar bent (vakantie, afspraken).
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 pt-0">
           {exceptions.length === 0 ? (

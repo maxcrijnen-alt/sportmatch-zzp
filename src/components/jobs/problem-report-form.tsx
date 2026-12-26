@@ -29,7 +29,7 @@ export function ProblemReportForm({ jobId }: { jobId: string }) {
       <input name="jobId" type="hidden" value={jobId} />
       <p className="font-medium">Probleem melden bij SportMatch</p>
       <p className="text-xs text-muted-foreground">
-        Alleen betrokken partijen en beheerders kunnen deze melding en het bewijs zien.
+        Alleen jullie en de beheerders zien dit.
       </p>
       {state.error ? <Alert variant="destructive"><AlertDescription>{state.error}</AlertDescription></Alert> : null}
       {state.success ? <Alert variant="info"><AlertDescription>{state.success}</AlertDescription></Alert> : (
